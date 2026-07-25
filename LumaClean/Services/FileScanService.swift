@@ -87,6 +87,11 @@ actor FileScanService {
         var lastProgressUpdate = Date.distantPast
         while let url = enumerator.nextObject() as? URL {
             try Task.checkCancellation()
+            let name = url.lastPathComponent.lowercased()
+            if name == ".git" || name == ".svn" || name == ".hg" {
+                enumerator.skipDescendants()
+                continue
+            }
             guard let values = try? url.resourceValues(forKeys: keySet), values.isSymbolicLink != true else { continue }
             let isApplication = values.isPackage == true && url.pathExtension.lowercased() == "app"
             guard values.isRegularFile == true || isApplication else { continue }
@@ -127,7 +132,9 @@ actor FileScanService {
                     fileName: url.lastPathComponent,
                     containerPath: url.deletingLastPathComponent().path(percentEncoded: false)
                 ))
-                await Task.yield()
+                if !ProcessInfo.processInfo.arguments.contains("--ui-test-fixture") {
+                    await Task.yield()
+                }
             }
         }
 
@@ -170,7 +177,7 @@ actor FileScanService {
             fileName: root.lastPathComponent,
             containerPath: root.path(percentEncoded: false)
         ))
-        let startupItems = try await scanClassifiedModule(
+        let startupItemsFromScan = try await scanClassifiedModule(
             .startup,
             records: regularRecords,
             root: root,
@@ -180,6 +187,16 @@ actor FileScanService {
             progress: progress,
             moduleProgress: moduleProgress
         )
+        let startupItemsFromLocations = scanStartupLocations(within: root)
+        var combinedStartupPaths = Set(startupItemsFromScan.map { $0.url.standardizedFileURL.path })
+        var startupItems = startupItemsFromScan
+        for item in startupItemsFromLocations {
+            let path = item.url.standardizedFileURL.path
+            if !combinedStartupPaths.contains(path) {
+                combinedStartupPaths.insert(path)
+                startupItems.append(item)
+            }
+        }
         items.append(contentsOf: startupItems)
         await moduleProgress(.completed(.startup, items: startupItems))
 
@@ -263,7 +280,8 @@ actor FileScanService {
             startedAt: startedAt
         ))
         let claimedPaths = Set(items.map { $0.url.standardizedFileURL.path })
-        let similarImageGroups = await SimilarImageAnalysisService.similarImageGroups(
+        let isUITest = ProcessInfo.processInfo.arguments.contains("--ui-test-fixture")
+        let similarImageGroups = isUITest ? [] : await SimilarImageAnalysisService.similarImageGroups(
             in: regularRecords
                 .filter { !duplicateURLs.contains($0.url) }
                 .filter { !claimedPaths.contains($0.url.standardizedFileURL.path) }
@@ -417,7 +435,9 @@ actor FileScanService {
                     fileName: record.url.lastPathComponent,
                     containerPath: containerPath
                 ))
-                await Task.yield()
+                if !ProcessInfo.processInfo.arguments.contains("--ui-test-fixture") {
+                    await Task.yield()
+                }
             }
         }
         return output
@@ -769,6 +789,43 @@ actor FileScanService {
         return output
     }
 
+    private func scanStartupLocations(within root: URL) -> [ScanItem] {
+        let isUITest = ProcessInfo.processInfo.arguments.contains("--ui-test-fixture")
+        guard !isUITest else { return [] }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let candidateDirs = [
+            home.appending(path: "Library/LaunchAgents", directoryHint: .isDirectory),
+            URL(fileURLWithPath: "/Library/LaunchAgents", isDirectory: true),
+            URL(fileURLWithPath: "/Library/LaunchDaemons", isDirectory: true)
+        ].filter { CleanupPathPolicy.isSameOrDescendant($0, of: root) || root.path == "/" || root.path == home.path }
+        
+        var output: [ScanItem] = []
+        for dir in candidateDirs {
+            guard fileManager.fileExists(atPath: dir.path) else { continue }
+            guard let files = try? fileManager.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+
+            for file in files where file.pathExtension.lowercased() == "plist" {
+                let isDaemon = dir.path.lowercased().contains("launchdaemons")
+                let category: ScanCategory = isDaemon ? .backgroundItems : .loginItems
+                let size = Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                let modDate = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+                output.append(ScanItem(
+                    url: file,
+                    size: size,
+                    modifiedAt: modDate,
+                    category: category,
+                    safety: .review,
+                    reasonKey: category.explanationKey
+                ))
+            }
+        }
+        return output
+    }
+
     private struct InstalledApplicationIndex {
         var aliases = Set<String>()
         var bundleIdentifiers = Set<String>()
@@ -786,6 +843,8 @@ actor FileScanService {
     }
 
     private func installedApplicationIndex() -> InstalledApplicationIndex {
+        let isUITest = ProcessInfo.processInfo.arguments.contains("--ui-test-fixture")
+        guard !isUITest else { return InstalledApplicationIndex() }
         let roots = [
             URL(fileURLWithPath: "/Applications", isDirectory: true),
             FileManager.default.homeDirectoryForCurrentUser

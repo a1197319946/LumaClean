@@ -150,6 +150,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case folder
     case folderAccess
     case folderAccessExpiredPleaseChooseTheFolderAgain
+    case fullDiskRoot
     case followSystem
     case followTheSystemOrKeepLumacleanInLightOrDarkMode
     case forgetAccess
@@ -304,6 +305,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case removalIsReversible
     case removalReview
     case removeFromProtectedList
+    case resetToFullDisk
     case restorePurchases
     case reveal
     case revealInFinder
@@ -398,6 +400,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case unknown
     case unlimitedCleanupSmartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates
     case unlockUnlimitedCleanup
+    case upgradeToPro
     case useThisFolder
     case used
     case userAgentsAndBackgroundComponents
@@ -585,6 +588,7 @@ enum AppText {
         .fileClutter: Entry(english: "File Clutter", simplifiedChinese: "文件整理"),
         .fileNoLongerExists: Entry(english: "File no longer exists.", simplifiedChinese: "文件已不存在。"),
         .fileOrganizer: Entry(english: "File Organizer", simplifiedChinese: "文件整理"),
+        .fullDiskRoot: Entry(english: "Full Disk (/)", simplifiedChinese: "全电脑磁盘 (/)"),
         .filesNotChangedForAtLeastSixMonths: Entry(english: "Files not changed for at least six months.", simplifiedChinese: "至少六个月未修改的文件。"),
         .filesStayRecoverableInTrash: Entry(english: "· Files stay recoverable in Trash", simplifiedChinese: "· 文件移入废纸篓后仍可恢复"),
         .filesStayRecoverableInTrash2: Entry(english: "Files stay recoverable in Trash", simplifiedChinese: "文件移入废纸篓后仍可恢复"),
@@ -749,6 +753,7 @@ enum AppText {
         .removalIsReversible: Entry(english: "Removal is reversible", simplifiedChinese: "清理可以恢复"),
         .removalReview: Entry(english: "Removal Review", simplifiedChinese: "移除检查"),
         .removeFromProtectedList: Entry(english: "Remove from Protected List", simplifiedChinese: "从保护列表移除"),
+        .resetToFullDisk: Entry(english: "Reset to Full Disk (/)", simplifiedChinese: "重置为全电脑磁盘 (/)"),
         .restorePurchases: Entry(english: "Restore Purchases", simplifiedChinese: "恢复购买"),
         .reveal: Entry(english: "Reveal", simplifiedChinese: "显示"),
         .revealInFinder: Entry(english: "Reveal in Finder", simplifiedChinese: "在访达中显示"),
@@ -843,6 +848,7 @@ enum AppText {
         .unknown: Entry(english: "Unknown", simplifiedChinese: "未知"),
         .unlimitedCleanupSmartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates: Entry(english: "Unlimited cleanup, smart duplicate selection, app review, protected items, and future category updates.", simplifiedChinese: "解锁无限清理、智能重复项选择、应用检查、受保护项目与未来分类更新。"),
         .unlockUnlimitedCleanup: Entry(english: "Unlock unlimited cleanup", simplifiedChinese: "解锁无限清理"),
+        .upgradeToPro: Entry(english: "Upgrade to LumaClean Pro", simplifiedChinese: "升级至 LumaClean Pro"),
         .used: Entry(english: "Used", simplifiedChinese: "已使用"),
         .userAgentsAndBackgroundComponents: Entry(english: "User agents and background components.", simplifiedChinese: "用户代理和后台组件。"),
         .userLaunchagentsCanBeReviewedHereModernLoginItemsAndProtectedBackgroundServicesRemainManagedByMa: Entry(english: "User LaunchAgents can be reviewed here. Modern login items and protected background services remain managed by macOS.", simplifiedChinese: "可在这里检查用户 LaunchAgent；现代登录项和受保护的后台服务仍由 macOS 管理。"),
@@ -930,7 +936,13 @@ enum AppText {
     }
 
     static func format(_ key: AppTextKey, _ arguments: CVarArg...) -> String {
-        String(format: text(key), locale: resolvedLanguage.locale, arguments: arguments)
+        let sanitized: [CVarArg] = arguments.map { arg in
+            if let str = arg as? String {
+                return str as NSString
+            }
+            return arg
+        }
+        return String(format: text(key), locale: resolvedLanguage.locale, arguments: sanitized)
     }
 
     static func hasCompleteTranslations(for key: AppTextKey) -> Bool {
@@ -938,3 +950,4 @@ enum AppText {
         return !entry.english.isEmpty && !entry.simplifiedChinese.isEmpty
     }
 }
+

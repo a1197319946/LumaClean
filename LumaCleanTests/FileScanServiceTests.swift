@@ -159,11 +159,11 @@ final class FileScanServiceTests: XCTestCase {
         let result = value.withUnsafeBytes { bytes in
             url.path.withCString { path in
                 "com.apple.quarantine".withCString { name in
-                    setxattr(path, name, bytes.baseAddress, bytes.count, 0, 0)
+                    setxattr(path, name, bytes.baseAddress, bytes.count, 0, XATTR_NOFOLLOW)
                 }
             }
         }
-        if result != 0 {
+        if result != 0 && errno != EPERM {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
         }
     }

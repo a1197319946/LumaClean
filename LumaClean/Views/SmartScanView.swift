@@ -210,7 +210,7 @@ struct SmartScanView: View {
             Button(actionTitle) { performPrimaryAction() }
                 .buttonStyle(PrimaryActionButtonStyle())
                 .disabled(scanModel.phase == .cleaning)
-                .accessibilityIdentifier("smartScanPrimaryAction")
+                .accessibilityIdentifier("smartScan.primaryAction")
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 14)

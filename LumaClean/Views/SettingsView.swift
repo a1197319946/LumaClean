@@ -8,6 +8,12 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section {
+                proBanner
+            }
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+
             Section(AppText.text(.language)) {
                 Picker(AppText.text(.appLanguage), selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { language in
@@ -37,7 +43,15 @@ struct SettingsView: View {
             }
 
             Section(AppText.text(.folderAccess)) {
-                LabeledContent(AppText.text(.selectedFolder), value: scanModel.rootURL?.path(percentEncoded: false) ?? AppText.text(.none))
+                LabeledContent(AppText.text(.selectedFolder), value: (scanModel.rootURL?.path == "/" ? AppText.text(.fullDiskRoot) : scanModel.rootURL?.path(percentEncoded: false)) ?? AppText.text(.none))
+                HStack {
+                    Button(AppText.text(.resetToFullDisk)) {
+                        scanModel.resetToFullDisk()
+                    }
+                    Button(AppText.text(.chooseAFolderToScan)) {
+                        scanModel.chooseFolder()
+                    }
+                }
                 Button(AppText.text(.openFullDiskAccessSettings)) {
                     SystemSettingsNavigator.openPrivacy()
                 }
@@ -79,6 +93,52 @@ struct SettingsView: View {
                 .frame(width: 720, height: 640)
         }
         .accessibilityIdentifier("settings")
+    }
+
+    private var proBanner: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                Image(systemName: purchases.isPro ? "checkmark.seal.fill" : "crown.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(purchases.isPro ? LumaStyle.jade : LumaStyle.cobalt)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(AppText.text(.lumacleanPro))
+                            .font(.headline.weight(.bold))
+                        Spacer()
+                        Text(purchases.isPro ? AppText.text(.active) : AppText.text(.free))
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(purchases.isPro ? LumaStyle.jade.opacity(0.15) : Color.secondary.opacity(0.15), in: Capsule())
+                            .foregroundStyle(purchases.isPro ? LumaStyle.jade : .secondary)
+                    }
+                    Text(purchases.isPro
+                         ? AppText.text(.lumacleanProIsActive)
+                         : AppText.text(.unlimitedCleanupSmartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !purchases.isPro {
+                Button {
+                    scanModel.showUpgrade = true
+                } label: {
+                    Label(AppText.text(.upgradeToPro), systemImage: "sparkles")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(LumaStyle.cobalt)
+            }
+        }
+        .padding(18)
+        .background(LumaStyle.cobalt.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: LumaStyle.cornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: LumaStyle.cornerRadius, style: .continuous)
+                .stroke(LumaStyle.cobalt.opacity(0.3), lineWidth: 1)
+        )
     }
 
     private func legalButton(_ document: LegalDocument) -> some View {

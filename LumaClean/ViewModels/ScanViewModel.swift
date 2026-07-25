@@ -76,13 +76,18 @@ final class ScanViewModel: ObservableObject {
             if let restored = try permissions.restore() {
                 rootURL = restored
             } else {
-                rootURL = FileManager.default.homeDirectoryForCurrentUser
+                rootURL = URL(fileURLWithPath: "/")
             }
             phase = .idle
         } catch {
-            rootURL = FileManager.default.homeDirectoryForCurrentUser
+            rootURL = URL(fileURLWithPath: "/")
             phase = .idle
         }
+    }
+
+    func resetToFullDisk() {
+        permissions.clear()
+        rootURL = URL(fileURLWithPath: "/")
     }
 
     func chooseFolder() {

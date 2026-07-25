@@ -39,7 +39,6 @@ struct SidebarView: View {
                 .padding(.horizontal, 12)
             VStack(spacing: 2) {
                 pinnedSidebarButton(.settings)
-                pinnedSidebarButton(.upgrade)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

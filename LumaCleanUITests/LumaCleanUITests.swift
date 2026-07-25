@@ -11,6 +11,11 @@ final class LumaCleanUITests: XCTestCase {
 
         app.staticTexts["Smart Scan"].firstMatch.click()
         XCTAssertTrue(app.descendants(matching: .any)["smartScan"].waitForExistence(timeout: 5))
+        if app.buttons["Re-scan"].waitForExistence(timeout: 3) {
+            app.buttons["Re-scan"].click()
+        } else if app.buttons["Start Smart Scan"].waitForExistence(timeout: 3) {
+            app.buttons["Start Smart Scan"].click()
+        }
         XCTAssertTrue(app.staticTexts["Your recommendations are ready"].waitForExistence(timeout: 30))
         for module in ["cleanup", "security", "startup", "applications", "organizer"] {
             XCTAssertTrue(
@@ -45,13 +50,10 @@ final class LumaCleanUITests: XCTestCase {
             ("File Organizer", "fileOrganizer"),
             ("Space Map", "spaceMap"),
             ("Activity", "activity"),
-            ("LumaClean Pro", "paywall"),
             ("Settings", "languagePicker")
         ]
         for (title, identifier) in destinations {
-            if title == "LumaClean Pro" {
-                app.buttons["sidebar.upgrade"].click()
-            } else if title == "Settings" {
+            if title == "Settings" {
                 app.buttons["sidebar.settings"].click()
             } else {
                 app.staticTexts[title].firstMatch.click()
