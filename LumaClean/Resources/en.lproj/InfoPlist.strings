@@ -1,0 +1,4 @@
+"CFBundleDisplayName" = "LumaClean";
+"NSDesktopFolderUsageDescription" = "LumaClean scans only the folder you choose to identify files you may want to move to Trash.";
+"NSDocumentsFolderUsageDescription" = "LumaClean scans only the folder you choose to identify files you may want to move to Trash.";
+"NSDownloadsFolderUsageDescription" = "LumaClean scans only the folder you choose to identify files you may want to move to Trash.";

@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  line-height: 1.65;
+  background: Canvas;
+  color: CanvasText;
+}
+
+body {
+  margin: 0;
+  padding: 56px 24px 96px;
+}
+
+main {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.brand {
+  color: #0d63fa;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+h1 {
+  margin: 12px 0 4px;
+  font-size: clamp(36px, 6vw, 58px);
+  letter-spacing: -.035em;
+  line-height: 1.05;
+}
+
+.meta {
+  color: color-mix(in srgb, CanvasText 58%, transparent);
+  margin: 0 0 48px;
+}
+
+h2 {
+  margin: 36px 0 8px;
+  font-size: 21px;
+  letter-spacing: -.01em;
+}
+
+p, li { font-size: 16px; }
+a { color: #0d63fa; }
+
+.promise {
+  margin: 32px 0;
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, CanvasText 14%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, #0d63fa 7%, Canvas);
+  font-weight: 600;
+}
+
+footer {
+  margin-top: 60px;
+  padding-top: 20px;
+  border-top: 1px solid color-mix(in srgb, CanvasText 12%, transparent);
+  color: color-mix(in srgb, CanvasText 58%, transparent);
+  font-size: 14px;
+}
