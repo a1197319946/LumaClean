@@ -457,7 +457,7 @@ struct FileOrganizerView: View {
         let selectedBytes = selectedInTab.reduce(0) { $0 + $1.size }
 
         return HStack(spacing: 14) {
-            Button(AppText.format(.allValue, currentItems.count)) {
+            Button(AppText.format(.allValue, "\(currentItems.count)")) {
                 for item in currentItems where item.safety != .protected && !scanModel.settings.isProtected(item.url) {
                     selectedIDs.insert(item.id)
                 }
