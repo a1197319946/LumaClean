@@ -25,7 +25,7 @@ struct SmartScanView: View {
             }
             actionBar
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.24), value: activeModule)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: scanModel.phase)
         .confirmationDialog(AppText.text(.moveSelectedSmartScanItemsToTrash),
             isPresented: $showCleanupConfirmation,
             titleVisibility: .visible
@@ -41,6 +41,7 @@ struct SmartScanView: View {
         } message: {
             Text(AppText.text(.onlyItemsYouSelectedWillMoveTheyRemainRecoverableInTrash))
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("smartScan")
     }
 
@@ -49,15 +50,33 @@ struct SmartScanView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(headerTitle)
                     .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .accessibilityIdentifier(
+                        scanModel.phase == .complete
+                            ? "smartScan.resultsReady"
+                            : "smartScan.headerTitle"
+                    )
                 Text(headerSubtitle)
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 760, alignment: .leading)
+                if scanModel.phase == .complete {
+                    Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(LumaStyle.jade)
+                        .monospacedDigit()
+                        .accessibilityIdentifier("smartScan.scanDuration")
+                        .accessibilityValue(String(format: "%.6f", scanDuration))
+                }
             }
             Spacer()
-            if scanModel.phase == .complete || scanModel.phase == .idle {
+            if scanModel.phase == .complete {
                 Button(AppText.text(.reScan)) { scanModel.startScan() }
                     .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("smartScan.headerAction")
+            } else if scanModel.phase == .idle {
+                Button(AppText.text(.startSmartScan)) { scanModel.startScan() }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("smartScan.headerAction")
             }
         }
     }
@@ -84,8 +103,8 @@ struct SmartScanView: View {
                 .tint(LumaStyle.violet)
 
             HStack(spacing: 12) {
-                ProgressView()
-                    .controlSize(.small)
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(LumaStyle.violet)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(status.currentFileName.isEmpty
                          ? AppText.text(.preparingModule)
@@ -111,11 +130,12 @@ struct SmartScanView: View {
             RoundedRectangle(cornerRadius: LumaStyle.cornerRadius, style: .continuous)
                 .stroke(LumaStyle.violet.opacity(0.22), lineWidth: 1)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("smartScan.active.\(module.rawValue)")
     }
 
     private func compactModuleGrid(excluding active: SmartScanModule) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
             ForEach(SmartScanModule.allCases.filter { $0 != active }) { module in
                 moduleCard(module, compact: true)
             }
@@ -123,7 +143,7 @@ struct SmartScanView: View {
     }
 
     private var resultGrid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 14)], spacing: 14) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 14) {
             ForEach(SmartScanModule.allCases) { module in
                 moduleCard(module, compact: false)
             }
@@ -136,9 +156,12 @@ struct SmartScanView: View {
             && status.itemCount > 0
             && scanModel.items(in: module).contains(where: { $0.safety == .safe })
 
-        return VStack(alignment: .leading, spacing: compact ? 12 : 18) {
-            HStack(alignment: .top) {
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
                 moduleIcon(module, isActive: status.phase == .scanning)
+                Text(module.title)
+                    .font(.headline.weight(.bold))
+                    .lineLimit(1)
                 Spacer()
                 if isSelectable, status.phase != .scanning {
                     Button { scanModel.toggleModuleSelection(module) } label: {
@@ -157,43 +180,39 @@ struct SmartScanView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(module.title)
-                    .font(compact ? .headline : .title3.weight(.bold))
-                Text(statusSummary(status))
-                    .font(compact ? .subheadline : .title2.weight(.bold))
-                    .foregroundStyle(summaryColor(status.phase))
-                    .lineLimit(2)
-                if !compact {
-                    Text(moduleDescription(module))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                }
-            }
+            Text(statusSummary(status))
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(summaryColor(status.phase))
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
 
             if status.phase == .scanning {
                 ProgressView()
                     .controlSize(.small)
             } else if scanModel.hasResults || status.phase == .needsReview || status.phase == .complete {
-                HStack {
+                HStack(alignment: .center) {
                     Text(reviewHint(status))
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     Spacer()
                     Button(AppText.text(.review)) { openSection(module.section) }
                         .disabled(status.itemCount == 0)
+                        .controlSize(.small)
                 }
             }
         }
-        .padding(compact ? 16 : 20)
-        .frame(maxWidth: .infinity, minHeight: compact ? 150 : 205, alignment: .topLeading)
+        .padding(14)
+        .frame(height: 135)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(Color.lumaSecondarySurface.opacity(status.phase == .scanning ? 0.9 : 0.65))
         .clipShape(RoundedRectangle(cornerRadius: LumaStyle.cornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: LumaStyle.cornerRadius, style: .continuous)
                 .stroke(borderColor(status.phase), lineWidth: 1)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("smartScan.module.\(module.rawValue)")
     }
 
@@ -243,8 +262,14 @@ struct SmartScanView: View {
         case .failed(let message):
             return message
         case .idle:
-            return AppText.text(.cleanupSecurityStartupApplicationsAndFileClutterRunTogetherWithoutRemovingAnythingAutomatically)
+            return scanModel.hasSystemScanAccess
+                ? AppText.text(.cleanupSecurityStartupApplicationsAndFileClutterRunTogetherWithoutRemovingAnythingAutomatically)
+                : AppText.text(.systemScanAccessRequired)
         }
+    }
+
+    private var scanDuration: TimeInterval {
+        max(0, scanModel.summary.finishedAt.timeIntervalSince(scanModel.summary.startedAt))
     }
 
     private var actionTitle: String {
@@ -278,7 +303,9 @@ struct SmartScanView: View {
         if scanModel.hasResults {
             return AppText.text(.personalFilesAppsStartupItemsAndSimilarImagesAreNeverSelectedAutomatically)
         }
-        return AppText.text(.noFilenamesOrFileContentsLeaveThisMac)
+        return scanModel.hasSystemScanAccess
+            ? AppText.text(.noFilenamesOrFileContentsLeaveThisMac)
+            : AppText.text(.systemScanAccessDescription)
     }
 
     private func performPrimaryAction() {
@@ -305,7 +332,6 @@ struct SmartScanView: View {
             Image(systemName: module.symbol)
                 .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(moduleColor(module))
-                .symbolEffect(.pulse, isActive: isActive)
         }
         .frame(width: 42, height: 42)
     }

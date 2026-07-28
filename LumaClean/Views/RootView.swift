@@ -27,11 +27,14 @@ struct RootView: View {
             .background(Color.lumaCanvas)
         }
         .navigationSplitViewStyle(.balanced)
+        .accessibilityIdentifier("rootWindow")
         .animation(.easeInOut(duration: 0.22), value: scanModel.cleanupProgress != nil)
         .onAppear {
             guard !didBootstrap else { return }
             didBootstrap = true
-            scanModel.bootstrap()
+            DispatchQueue.main.async {
+                scanModel.bootstrap()
+            }
         }
         .sheet(isPresented: $scanModel.showUpgrade) {
             PaywallView()
@@ -61,10 +64,7 @@ struct RootView: View {
         case .smartScan:
             SmartScanView { selection = $0 }
         case .cleanupCenter:
-            ItemListView(
-                title: AppText.text(.cleanupCenter),
-                categories: ScanCategory.allCases.filter { $0.section == .cleanupCenter }
-            )
+            CleanupCenterView()
         case .security:
             ItemListView(
                 title: AppText.text(.securityReview),
@@ -74,6 +74,10 @@ struct RootView: View {
             StartupManagerView()
         case .applications:
             ApplicationManagementView()
+        case .updater:
+            AppUpdaterView()
+        case .extensions:
+            ExtensionsView()
         case .organizer:
             FileOrganizerView()
         case .spaceMap:

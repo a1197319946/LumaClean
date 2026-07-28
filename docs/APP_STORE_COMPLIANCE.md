@@ -5,10 +5,13 @@
 - Native macOS application target built with Xcode tooling.
 - App Sandbox with user-selected read/write access only.
 - No root escalation, setuid helper, kernel extension, downloaded code, or third-party installer.
-- Security-scoped bookmarks for persisted directory access.
+- Separate security-scoped bookmarks for persisted Home and Applications access.
 - StoreKit 2 products, entitlement refresh, restore purchases, and manage subscriptions link.
 - Privacy policy and terms available from Settings and the paywall.
 - No account system, advertising SDK, tracking, analytics, or remote file upload.
+- Outgoing network access is used only by Software Updater to send Mac App Store bundle identifiers
+  to Apple’s iTunes Lookup API for public version metadata. No filename, path, file content, hash,
+  scan result, or cleanup history is sent.
 - Privacy manifest included and App Store privacy answer drafted as “Data Not Collected.” Required-reason declarations cover UserDefaults (`CA92.1`), file timestamps (`3B52.1`, `DDA9.1`), and disk space (`85F4.1`).
 - Move-to-Trash safety model; no permanent deletion.
 - Accessibility labels, keyboard actions, Reduce Motion-aware transitions, and appearance controls.
@@ -24,7 +27,10 @@
 - `com.apple.security.files.bookmarks.app-scope`
 - `com.apple.security.files.user-selected.read-write`
 
-The archive currently uses the available Apple Development certificate. App Store distribution/export must be repeated with the publisher's Apple Distribution/App Store provisioning access.
+That historical archive predates the current Software Updater entitlement. The current project also
+uses `com.apple.security.network.client`; rebuild and reverify the release archive before submission.
+The archive currently uses the available Apple Development certificate. App Store distribution/export
+must be repeated with the publisher's Apple Distribution/App Store provisioning access.
 
 ## App Store Connect work requiring the developer account
 
@@ -35,10 +41,10 @@ The archive currently uses the available Apple Development certificate. App Stor
 - Upload final localized screenshots, 1024×1024 icon, description, keywords, support URL, marketing URL, and review notes.
 - Answer App Privacy as no data collected only if the shipping binary still contains no analytics, support uploader, or third-party SDK that collects data.
 - Complete age rating, content rights, export compliance, trader status, and regional regulatory disclosures in App Store Connect.
-- Provide App Review with a selected-folder test recipe and explain that no Full Disk Access is required.
+- Explain the one-time Home and Applications grant flow to App Review and that no Full Disk Access is required.
 - Replace the draft `© 2026 LumaClean Team` identity if the publisher's legal name differs.
 - Run sandbox purchase, cancellation, renewal, refund/revocation, and restore tests after App Store Connect products are available.
 
 ## Review notes draft
 
-LumaClean is a sandboxed, on-device storage analysis utility. On first launch, choose “Select Folder” and select the included review folder or any writable test folder. The app receives access only through the standard macOS open panel and stores a security-scoped bookmark. Smart Scan classifies temporary files, large/old files, duplicates, and app bundles. “Move to Trash” uses `FileManager.trashItem`; it never permanently deletes data. No login or external hardware is required. StoreKit products can be exercised with the review account or restored from Settings.
+LumaClean is a sandboxed, on-device storage analysis utility. On first Smart Scan, macOS asks the reviewer to grant the current user's Home folder and `/Applications`; the panels are pre-positioned to those exact locations. LumaClean stores separate security-scoped bookmarks locally, so later scans start without another folder choice. Smart Scan classifies temporary files, large/old files, duplicates, and app bundles. “Move to Trash” uses `FileManager.trashItem`; it never permanently deletes data. No login, Full Disk Access, or external hardware is required. Software Updater sends only Mac App Store bundle identifiers to Apple’s iTunes Lookup API for public version metadata; no file or scan data is uploaded. StoreKit products can be exercised with the review account or restored from Settings.

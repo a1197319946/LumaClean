@@ -5,6 +5,9 @@ struct ItemListView: View {
     @EnvironmentObject private var purchases: PurchaseManager
     let title: String
     let categories: [ScanCategory]
+    var secondaryHeaderAction: AnyView? = nil
+    var itemFilter: (ScanItem) -> Bool = { _ in true }
+    var descriptionOverride: String? = nil
     @State private var searchText = ""
     @State private var showConfirmation = false
 
@@ -12,8 +15,13 @@ struct ItemListView: View {
         let categorySet = Set(categories)
         return scanModel.items.filter {
             categorySet.contains($0.category)
+                && itemFilter($0)
                 && (searchText.isEmpty || $0.displayName.localizedCaseInsensitiveContains(searchText) || $0.url.path.localizedCaseInsensitiveContains(searchText))
         }
+    }
+
+    private var selectedVisibleItems: [ScanItem] {
+        visibleItems.filter { scanModel.selectedIDs.contains($0.id) }
     }
 
     var body: some View {
@@ -22,7 +30,7 @@ struct ItemListView: View {
             Divider()
             if scanModel.phase == .scanning {
                 scanningState
-            } else if scanModel.rootURL == nil {
+            } else if !scanModel.hasSystemScanAccess {
                 emptyPermissionState
             } else if visibleItems.isEmpty {
                 emptyResultsState
@@ -37,16 +45,38 @@ struct ItemListView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(title).font(.system(size: 34, weight: .bold, design: .rounded))
-                Spacer()
-                Button(AppText.text(.scanAgain)) { scanModel.startScan() }
-                    .disabled(scanModel.rootURL == nil || scanModel.phase == .scanning || scanModel.phase == .cleaning)
+                Text(categoryDescription)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
             }
-            Text(categoryDescription)
-                .font(.body)
-                .foregroundStyle(.secondary)
+            Spacer()
+            VStack(alignment: .trailing, spacing: 8) {
+                if let module = categories.first?.section.module,
+                   let duration = scanModel.moduleScanDurations[module],
+                   scanModel.phase != .scanning {
+                    Text(AppText.format(
+                        .scanCompletedInValueSeconds,
+                        duration
+                    ))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+                let buttonTitleKey: AppTextKey = visibleItems.isEmpty ? .startScan : .scanAgain
+                Button(AppText.text(buttonTitleKey)) {
+                    if let module = categories.first?.section.module {
+                        scanModel.startModuleScan(module)
+                    } else {
+                        scanModel.startScan()
+                    }
+                }
+                .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
+                if let secondaryHeaderAction {
+                    secondaryHeaderAction
+                }
+            }
         }
         .padding(.horizontal, 36)
         .padding(.vertical, 28)
@@ -67,16 +97,22 @@ struct ItemListView: View {
             Menu(AppText.text(.select)) {
                 ForEach(categories) { category in
                     Button(AppText.format(.allValue, category.title)) {
-                        scanModel.selectAll(in: category)
+                        scanModel.select(
+                            visibleItems.filter { $0.category == category }
+                        )
                     }
                     Button(AppText.format(.noneInValue, category.title)) {
-                        scanModel.deselectAll(in: category)
+                        scanModel.deselect(
+                            visibleItems.filter { $0.category == category }
+                        )
                     }
                 }
             }
             Text(AppText.format(.valueSelectedValue,
-                scanModel.selectedItems.count,
-                scanModel.selectedBytes.formattedBytes
+                selectedVisibleItems.count,
+                selectedVisibleItems.reduce(Int64(0)) {
+                    $0 + $1.size
+                }.formattedBytes
             ))
                 .foregroundStyle(.secondary)
             Spacer()
@@ -87,11 +123,16 @@ struct ItemListView: View {
             }
             Button(AppText.text(.moveToTrash)) { showConfirmation = true }
                 .buttonStyle(.borderedProminent)
-                .disabled(scanModel.selectedItems.isEmpty || scanModel.phase == .cleaning)
+                .disabled(selectedVisibleItems.isEmpty || scanModel.phase == .cleaning)
                 .accessibilityIdentifier("moveToTrash")
                 .confirmationDialog(AppText.text(.moveSelectedItemsToTrash), isPresented: $showConfirmation, titleVisibility: .visible) {
-                    Button(AppText.format(.moveValueItemsToTrash, scanModel.selectedItems.count), role: .destructive) {
-                        Task { await scanModel.cleanSelected(isPro: purchases.isPro) }
+                    Button(AppText.format(.moveValueItemsToTrash, selectedVisibleItems.count), role: .destructive) {
+                        Task {
+                            await scanModel.clean(
+                                selectedVisibleItems,
+                                isPro: purchases.isPro
+                            )
+                        }
                     }
                     Button(AppText.text(.cancel), role: .cancel) { }
                 } message: {
@@ -118,11 +159,19 @@ struct ItemListView: View {
 
     private var emptyPermissionState: some View {
         VStack(spacing: 14) {
-            Image(systemName: "checkmark.circle")
+            Image(systemName: "lock.badge.clock")
                 .font(.system(size: 44))
-                .foregroundStyle(LumaStyle.jade)
-            Text(AppText.text(.nothingToReviewHere))
+                .foregroundStyle(LumaStyle.cobalt)
+            Text(AppText.text(.systemScanAccess))
                 .font(.title3.weight(.semibold))
+            Text(AppText.text(.systemScanAccessRequired))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+            Button(AppText.text(.grantAccess)) {
+                scanModel.grantSystemAccessWithoutScanning()
+            }
+            .buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, 60)
@@ -143,7 +192,13 @@ struct ItemListView: View {
     }
 
     private var categoryDescription: String {
-        categories.map(\.explanation).joined(separator: " ")
+        if let descriptionOverride {
+            return descriptionOverride
+        }
+        if categories.first?.section == .cleanupCenter {
+            return AppText.text(.cachesLogsDownloadsAndBuildData)
+        }
+        return categories.map(\.explanation).joined(separator: " ")
     }
 }
 
@@ -164,7 +219,12 @@ private struct FileItemRow: View {
             }
             .buttonStyle(.plain)
             .disabled(isProtected)
-            .accessibilityLabel(isProtected ? "Protected \(item.displayName)" : "Toggle \(item.displayName)")
+            .accessibilityLabel(
+                AppText.format(
+                    isProtected ? .protectedValue : .toggleValue,
+                    item.displayName
+                )
+            )
             Image(systemName: item.category.symbol)
                 .font(.title3)
                 .foregroundStyle(safetyColor)

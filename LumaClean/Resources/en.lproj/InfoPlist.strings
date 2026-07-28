@@ -1,4 +1,4 @@
 "CFBundleDisplayName" = "LumaClean";
-"NSDesktopFolderUsageDescription" = "LumaClean scans only the folder you choose to identify files you may want to move to Trash.";
-"NSDocumentsFolderUsageDescription" = "LumaClean scans only the folder you choose to identify files you may want to move to Trash.";
-"NSDownloadsFolderUsageDescription" = "LumaClean scans only the folder you choose to identify files you may want to move to Trash.";
+"NSDesktopFolderUsageDescription" = "LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.";
+"NSDocumentsFolderUsageDescription" = "LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.";
+"NSDownloadsFolderUsageDescription" = "LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.";

@@ -1,33 +1,6 @@
 import AppKit
 import SwiftUI
 
-struct StartupManagerView: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(LumaStyle.cobalt)
-                Text(AppText.text(.userLaunchagentsCanBeReviewedHereModernLoginItemsAndProtectedBackgroundServicesRemainManagedByMa))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button(AppText.text(.openLoginItemSettings)) {
-                    SystemSettingsNavigator.openLoginItems()
-                }
-            }
-            .padding(.horizontal, 36)
-            .padding(.vertical, 14)
-            .background(Color.lumaSecondarySurface.opacity(0.6))
-            Divider()
-            ItemListView(
-                title: AppText.text(.startupManager),
-                categories: [.loginItems, .backgroundItems]
-            )
-        }
-        .accessibilityIdentifier("startupManager")
-    }
-}
-
 struct ApplicationManagementView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
     @State private var mode = 0
@@ -45,12 +18,37 @@ struct ApplicationManagementView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Picker(AppText.text(.applicationView), selection: $mode) {
-                        Text(AppText.text(.inventory)).tag(0)
-                        Text(AppText.text(.removalReview)).tag(1)
+                    HStack(spacing: 12) {
+                        if let duration = scanModel.moduleScanDurations[
+                            .applications
+                        ], scanModel.phase != .scanning {
+                            Text(AppText.format(
+                                .scanCompletedInValueSeconds,
+                                duration
+                            ))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        }
+                        Button(AppText.text(
+                            applicationItems.isEmpty ? .startScan : .scanAgain
+                        )) {
+                            scanModel.startModuleScan(.applications)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(
+                            !scanModel.hasSystemScanAccess
+                                || scanModel.phase == .scanning
+                                || scanModel.phase == .cleaning
+                        )
+                        Picker(AppText.text(.applicationView), selection: $mode) {
+                            Text(AppText.text(.inventory)).tag(0)
+                            Text(AppText.text(.unusedApplications)).tag(1)
+                            Text(AppText.text(.applicationRemoval)).tag(2)
+                            Text(AppText.text(.appLeftovers)).tag(3)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 460)
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 260)
                 }
             }
             .padding(.horizontal, 36)
@@ -59,16 +57,39 @@ struct ApplicationManagementView: View {
 
             if mode == 0 {
                 inventoryContent
-            } else {
+            } else if mode == 1 {
+                ItemListView(
+                    title: AppText.text(.unusedApplications),
+                    categories: [.applicationBundles],
+                    itemFilter: { item in
+                        unusedApplicationPaths.contains(
+                            item.url.standardizedFileURL.path
+                        )
+                    },
+                    descriptionOverride: AppText.text(
+                        .applicationsNotOpenedForAtLeastSixMonths
+                    )
+                )
+            } else if mode == 2 {
                 ItemListView(
                     title: AppText.text(.applicationRemoval),
-                    categories: [.applicationBundles, .appLeftovers]
+                    categories: [.applicationBundles],
+                    descriptionOverride: AppText.text(
+                        .installedAppBundlesAndTheirStorageFootprint
+                    )
+                )
+            } else {
+                ItemListView(
+                    title: AppText.text(.appLeftovers),
+                    categories: [.appLeftovers]
                 )
             }
         }
-        .task(id: applicationURLs) {
+        .task(id: applicationItems.map(\.id)) {
             isLoading = true
-            inventory = await ApplicationInventoryService.scan(urls: applicationURLs)
+            inventory = await ApplicationInventoryService.scan(
+                items: applicationItems
+            )
             isLoading = false
         }
         .accessibilityIdentifier("applications")
@@ -80,6 +101,14 @@ struct ApplicationManagementView: View {
             VStack(spacing: 14) {
                 ProgressView()
                 Text(AppText.text(.readingApplicationDetails)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if scanModel.phase == .scanning {
+            VStack(spacing: 14) {
+                ProgressView(value: scanModel.scanProgress)
+                    .frame(width: 320)
+                Text(AppText.text(.readingApplicationsAndUpdateSources))
+                    .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if inventory.isEmpty {
@@ -101,6 +130,21 @@ struct ApplicationManagementView: View {
                         Text(versionText(application))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if let lastUsedAt = application.lastUsedAt {
+                            HStack(spacing: 4) {
+                                Text(AppText.text(.lastUsed))
+                                Text(
+                                    lastUsedAt,
+                                    format: .dateTime.year().month().day()
+                                )
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(
+                                application.isUnused
+                                    ? LumaStyle.amber
+                                    : Color.secondary
+                            )
+                        }
                     }
                     Spacer()
                     Label(application.source.title, systemImage: application.source.symbol)
@@ -119,10 +163,17 @@ struct ApplicationManagementView: View {
         }
     }
 
-    private var applicationURLs: [URL] {
+    private var applicationItems: [ScanItem] {
         scanModel.items
             .filter { $0.category == .applicationBundles }
-            .map(\.url)
+    }
+
+    private var unusedApplicationPaths: Set<String> {
+        Set(
+            inventory
+                .filter(\.isUnused)
+                .map { $0.url.standardizedFileURL.path }
+        )
     }
 
     private func versionText(_ application: InstalledApplication) -> String {

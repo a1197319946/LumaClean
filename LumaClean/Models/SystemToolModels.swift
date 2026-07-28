@@ -30,8 +30,21 @@ struct InstalledApplication: Identifiable, Hashable, Sendable {
     let build: String?
     let source: InstalledApplicationSource
     let size: Int64
+    let lastUsedAt: Date?
+    let modifiedAt: Date?
 
     var id: String { url.standardizedFileURL.path }
+    var isUnused: Bool {
+        let ageThreshold: TimeInterval = 180 * 24 * 60 * 60
+        if let lastUsedAt {
+            return Date().timeIntervalSince(lastUsedAt) >= ageThreshold
+        }
+        guard size >= 200 * 1_024 * 1_024,
+              let modifiedAt else {
+            return false
+        }
+        return Date().timeIntervalSince(modifiedAt) >= ageThreshold
+    }
 }
 
 struct SpaceMapItem: Identifiable, Hashable, Sendable {

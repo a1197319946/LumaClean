@@ -42,18 +42,44 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section(AppText.text(.folderAccess)) {
-                LabeledContent(AppText.text(.selectedFolder), value: (scanModel.rootURL?.path == "/" ? AppText.text(.fullDiskRoot) : scanModel.rootURL?.path(percentEncoded: false)) ?? AppText.text(.none))
-                HStack {
-                    Button(AppText.text(.resetToFullDisk)) {
-                        scanModel.resetToFullDisk()
-                    }
-                    Button(AppText.text(.chooseAFolderToScan)) {
-                        scanModel.chooseFolder()
-                    }
+            Section(AppText.text(.menuBarCompanion)) {
+                Toggle(AppText.text(.showMenuBarCompanionInTopMenuBar), isOn: $settings.showMenuBarCompanion)
+                    .accessibilityIdentifier("menuBarCompanionToggle")
+                if settings.showMenuBarCompanion {
+                    Toggle(AppText.text(.showCpuInMenuBar), isOn: $settings.showCpuInMenuBar)
+                    Toggle(AppText.text(.showRamInMenuBar), isOn: $settings.showRamInMenuBar)
+                    Toggle(AppText.text(.showDiskInMenuBar), isOn: $settings.showDiskInMenuBar)
+                    Toggle(AppText.text(.showNetInMenuBar), isOn: $settings.showNetInMenuBar)
                 }
-                Button(AppText.text(.openFullDiskAccessSettings)) {
-                    SystemSettingsNavigator.openPrivacy()
+                Text(AppText.text(.realTimeMonitoringOfCpuMemoryDiskBatteryAndNetworkSpeed))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section(AppText.text(.systemScanAccess)) {
+                permissionRow(
+                    title: AppText.text(.homeFolder),
+                    isGranted: scanModel.systemAuthorization.homeURL != nil
+                )
+                permissionRow(
+                    title: AppText.text(.applicationsFolder),
+                    isGranted: scanModel.systemAuthorization.applicationsURL != nil
+                )
+                Text(AppText.text(.systemScanAccessDescription))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    if !scanModel.hasSystemScanAccess {
+                        Button(AppText.text(.grantAccess)) {
+                            scanModel.grantSystemAccessWithoutScanning()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    Spacer()
+                    if !scanModel.authorizedRoots.isEmpty {
+                        Button(AppText.text(.forgetSystemAccess), role: .destructive) {
+                            scanModel.forgetSystemAccess()
+                        }
+                    }
                 }
                 Text(AppText.text(.accessIsGrantedByMacOsAndStoredAsASecurityScopedBookmarkOnThisMac))
                     .font(.caption).foregroundStyle(.secondary)
@@ -64,17 +90,6 @@ struct SettingsView: View {
                         Spacer()
                         Button(AppText.text(.clearProtectedList), role: .destructive) { scanModel.clearProtectedItems() }
                     }
-                }
-            }
-
-            Section(AppText.text(.lumacleanPro)) {
-                LabeledContent(AppText.text(.status), value: purchases.isPro ? AppText.text(.active) : AppText.text(.free))
-                HStack {
-                    Button(AppText.text(.restorePurchases)) { Task { await purchases.restore() } }
-                    Link(AppText.text(.manageSubscription), destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
-                }
-                if let error = purchases.lastError {
-                    Text(error).font(.caption).foregroundStyle(.red)
                 }
             }
 
@@ -120,16 +135,25 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if !purchases.isPro {
-                Button {
-                    scanModel.showUpgrade = true
-                } label: {
-                    Label(AppText.text(.upgradeToPro), systemImage: "sparkles")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
+            HStack {
+                if !purchases.isPro {
+                    Button {
+                        scanModel.showUpgrade = true
+                    } label: {
+                        Label(AppText.text(.upgradeToPro), systemImage: "sparkles")
+                            .font(.headline)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(LumaStyle.cobalt)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(LumaStyle.cobalt)
+                Spacer()
+                Button(AppText.text(.restorePurchases)) { Task { await purchases.restore() } }
+                    .buttonStyle(.link)
+                Link(AppText.text(.manageSubscription), destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                    .font(.caption)
+            }
+            if let error = purchases.lastError {
+                Text(error).font(.caption).foregroundStyle(.red)
             }
         }
         .padding(18)
@@ -144,6 +168,18 @@ struct SettingsView: View {
     private func legalButton(_ document: LegalDocument) -> some View {
         Button(document.title) { legalDocument = document }
             .buttonStyle(.link)
+    }
+
+    private func permissionRow(title: String, isGranted: Bool) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: isGranted ? "checkmark.circle.fill" : "circle.dashed")
+                .foregroundStyle(isGranted ? LumaStyle.jade : Color.secondary)
+            Text(title)
+            Spacer()
+            Text(AppText.text(isGranted ? .accessGranted : .accessRequired))
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(isGranted ? LumaStyle.jade : Color.secondary)
+        }
     }
 
     private var appVersion: String {

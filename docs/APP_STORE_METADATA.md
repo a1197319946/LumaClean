@@ -23,7 +23,7 @@ See what is using your Mac’s storage, understand every recommendation, and mov
 
 LumaClean is the Mac cleaner that explains every byte.
 
-Choose a folder and get a clear, on-device view of safe caches, large and old files, byte-for-byte duplicates, and application bundles. Nothing is removed automatically. Personal files and apps always require review, every duplicate group keeps one protected copy, and cleanup uses the system Trash so items remain recoverable until you empty it.
+Grant one-time access to Home and Applications, then get a clear, on-device view of safe caches, large and old files, byte-for-byte duplicates, and application bundles whenever you scan. Nothing is removed automatically. Personal files and apps always require review, every duplicate group keeps one protected copy, and cleanup uses the system Trash so items remain recoverable until you empty it.
 
 WHY LUMACLEAN
 
@@ -38,7 +38,7 @@ FREE AND PRO
 
 Scanning and review are free. The free plan includes a first cleanup up to 2 GB, followed by a 500 MB monthly allowance. LumaClean Pro unlocks unlimited cleanup and all Pro features. Monthly, annual, and one-time options are shown with localized App Store pricing before purchase.
 
-LumaClean works within the Mac App Store sandbox. It never asks for root access or Full Disk Access. You choose exactly which folder it can inspect.
+LumaClean works within the Mac App Store sandbox. It never asks for root access or Full Disk Access. You explicitly grant Home and Applications once through standard macOS panels, and you can revoke both permissions in Settings.
 
 ### Keywords
 
@@ -54,7 +54,7 @@ cleaner,disk,storage,duplicate,large files,cache,trash,space,uninstall,privacy
 
 LumaClean 是一款会解释每一个字节的 Mac 清理工具。
 
-选择一个文件夹，即可在本机查看可安全清理的缓存、大文件、旧文件、逐字节一致的重复文件，以及应用程序包。应用不会自动删除任何内容；个人文件和应用始终需要你确认，每组重复文件都会保留一份，清理使用系统废纸篓，在你清空废纸篓前仍可恢复。
+一次性授权个人文件夹和应用程序文件夹后，每次扫描都能在本机查看可安全清理的缓存、大文件、旧文件、逐字节一致的重复文件，以及应用程序包。应用不会自动删除任何内容；个人文件和应用始终需要你确认，每组重复文件都会保留一份，清理使用系统废纸篓，在你清空废纸篓前仍可恢复。
 
 为什么选择 LumaClean
 
@@ -69,7 +69,7 @@ LumaClean 是一款会解释每一个字节的 Mac 清理工具。
 
 扫描和检查永久免费。免费版首次最多可清理 2 GB，之后每月提供 500 MB 清理额度。LumaClean Pro 解锁无限清理和全部 Pro 功能。购买前，App Store 会显示月度、年度和买断方案的本地化价格与准确条款。
 
-LumaClean 遵循 Mac App Store 沙盒规则，不需要 root 权限或“完全磁盘访问权限”。由你决定它可以查看哪个文件夹。
+LumaClean 遵循 Mac App Store 沙盒规则，不需要 root 权限或“完全磁盘访问权限”。个人文件夹和应用程序文件夹都由你通过 macOS 标准面板逐项授权，并可随时在设置中撤销。
 
 ### Keywords
 
@@ -102,14 +102,14 @@ Subscription group name: `LumaClean Pro`. Annual is the recommended plan. All di
 - Data collection: No data collected
 - Tracking domains: None
 
-Reconfirm these answers after every dependency or telemetry change. Apple processes purchase information independently; the app receives verified entitlements and does not collect that data.
+Reconfirm these answers after every dependency or telemetry change. Apple processes purchase information independently; the app receives verified entitlements and does not collect that data. Software Updater sends only Mac App Store bundle identifiers to Apple’s iTunes Lookup API to retrieve public version metadata; it sends no filenames, paths, contents, hashes, or scan results.
 
 ## App Review notes
 
-LumaClean is a sandboxed, on-device storage analysis utility. It never requests root access or Full Disk Access. On first launch choose “Select Folder…” and select any writable test folder. The app receives access only through the standard macOS open panel and persists a security-scoped bookmark.
+LumaClean is a sandboxed, on-device storage analysis utility. It never requests root access or Full Disk Access. On the first Smart Scan, grant the current user's Home folder and `/Applications` in the two macOS panels. The panels are pre-positioned to the exact requested locations. The app persists separate security-scoped bookmarks locally, and future scans start without another folder choice.
 
 Smart Scan classifies temporary files, large and old files, exact duplicates, and app bundles. Only recreatable files inside explicit cache, log, or temporary directories are selected automatically. Personal files and applications require reviewer selection. Duplicate groups always keep one protected copy. “Move to Trash” calls the system Trash API and never permanently deletes data.
 
-No login, analytics, external hardware, or network upload is used. Use the supplied sandbox review account to exercise monthly, annual, and lifetime products, or use Restore Purchases in Settings.
+No login, analytics, external hardware, or file/scan-result upload is used. Software Updater sends only Mac App Store bundle identifiers to Apple’s iTunes Lookup API to retrieve public version metadata. Use the supplied sandbox review account to exercise monthly, annual, and lifetime products, or use Restore Purchases in Settings.
 
-Suggested review fixture: create a folder containing `Library/Caches/review.log`, two identical files larger than 4 KB, a file larger than 100 MB, and a sample `.app` package. Select that folder and run Smart Scan.
+For a production-like review, run Smart Scan after granting Home and Applications. To avoid moving real reviewer data, inspect the results without selecting personal files or applications; any cleanup test should use a disposable cache file and confirm that it moves only to the system Trash.

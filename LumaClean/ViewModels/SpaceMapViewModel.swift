@@ -9,11 +9,14 @@ final class SpaceMapViewModel: ObservableObject {
     @Published private(set) var currentURL: URL?
     @Published private(set) var history: [URL] = []
     @Published private(set) var items: [SpaceMapItem] = []
+    @Published private(set) var scanDuration: TimeInterval?
     @Published var selectedPaths = Set<String>()
     @Published var cleanupMessage: String?
 
     private let service: SpaceMapService
     private var task: Task<Void, Never>?
+    private var securityScopeRoot: URL?
+    private var knownRestrictedItems: [ScanItem] = []
 
     init(service: SpaceMapService = SpaceMapService()) {
         self.service = service
@@ -29,28 +32,58 @@ final class SpaceMapViewModel: ObservableObject {
         selectedItems.reduce(0) { $0 + $1.size }
     }
 
-    func scan(root: URL) {
+    func scan(
+        root: URL,
+        securityScopeRoot explicitScopeRoot: URL? = nil,
+        knownRestrictedItems explicitKnownItems: [ScanItem]? = nil
+    ) {
         task?.cancel()
-        if rootURL == nil || !CleanupPathPolicy.isSameOrDescendant(root, of: rootURL ?? root) {
+        if let explicitKnownItems {
+            knownRestrictedItems = explicitKnownItems
+        }
+        let isNewScope = explicitScopeRoot.map {
+            $0.standardizedFileURL != securityScopeRoot?.standardizedFileURL
+        } ?? false
+        if isNewScope
+            || rootURL == nil
+            || !CleanupPathPolicy.isSameOrDescendant(root, of: rootURL ?? root) {
             rootURL = root
             history = [root]
         } else if history.last != root {
             history.append(root)
         }
+        if let explicitScopeRoot {
+            securityScopeRoot = explicitScopeRoot
+        } else if securityScopeRoot == nil {
+            securityScopeRoot = root
+        }
+        let activeScopeRoot = securityScopeRoot
         currentURL = root
         selectedPaths = []
         items = []
         progress = 0
+        scanDuration = nil
         phase = .scanning
         task = Task { [weak self] in
             guard let self else { return }
+            let startedAt = Date()
+            let startedScope = activeScopeRoot?.startAccessingSecurityScopedResource() == true
+            defer {
+                if startedScope {
+                    activeScopeRoot?.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
-                let output = try await service.scan(root: root) { [weak self] fraction in
+                let output = try await service.scan(
+                    root: root,
+                    knownRestrictedItems: knownRestrictedItems
+                ) { [weak self] fraction in
                     await self?.receiveProgress(fraction)
                 }
                 guard !Task.isCancelled else { return }
                 items = output
                 progress = 1
+                scanDuration = Date().timeIntervalSince(startedAt)
                 phase = .complete
             } catch is CancellationError {
                 phase = .idle
@@ -67,7 +100,7 @@ final class SpaceMapViewModel: ObservableObject {
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        scan(root: url)
+        scan(root: url, securityScopeRoot: url)
     }
 
     private func receiveProgress(_ fraction: Double) {
@@ -98,10 +131,18 @@ final class SpaceMapViewModel: ObservableObject {
         task?.cancel()
         task = nil
         phase = .idle
+        scanDuration = nil
     }
 
     func moveSelectedToTrash() async {
         guard let rootURL, !selectedItems.isEmpty else { return }
+        let activeScopeRoot = securityScopeRoot ?? rootURL
+        let startedScope = activeScopeRoot.startAccessingSecurityScopedResource()
+        defer {
+            if startedScope {
+                activeScopeRoot.stopAccessingSecurityScopedResource()
+            }
+        }
         let scanItems = selectedItems.map {
             ScanItem(
                 url: $0.url,
@@ -114,7 +155,7 @@ final class SpaceMapViewModel: ObservableObject {
         }
         let outcome = await CleanupService().moveToTrash(
             items: scanItems,
-            authorizedRoots: [rootURL],
+            authorizedRoots: [activeScopeRoot],
             protectedRuntimeRoots: [Bundle.main.bundleURL]
         )
         cleanupMessage = AppText.format(
@@ -127,7 +168,7 @@ final class SpaceMapViewModel: ObservableObject {
 }
 
 enum CloudStorageLocator {
-    static func locations(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [CloudStorageLocation] {
+    static func locations(home: URL = SystemPathResolver.currentUserHomeDirectory) -> [CloudStorageLocation] {
         let candidates: [(String, URL, String)] = [
             (
                 "iCloud Drive",

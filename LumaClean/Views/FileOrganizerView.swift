@@ -5,17 +5,22 @@ struct FileOrganizerView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
     @EnvironmentObject private var purchases: PurchaseManager
 
-    @State private var targetURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    @State private var targetURL: URL = SystemPathResolver.currentUserHomeDirectory
     @State private var selectedTab: OrganizerTab? = nil
     @State private var items: [ScanItem] = []
     @State private var isScanning = false
+    @State private var scanDuration: TimeInterval?
+    @State private var scanProgressStatus: ScanProgressStatus?
+    @State private var scanTask: Task<Void, Never>?
     @State private var selectedIDs = Set<UUID>()
     @State private var sizeFilter: SizeFilter = .all
     @State private var timeFilter: TimeFilter = .all
     @State private var showCleanupConfirmation = false
+    @State private var importedSharedOrganizerIDs = Set<UUID>()
 
     enum OrganizerTab: String, Identifiable, CaseIterable {
         case duplicates
+        case similar
         case large
         case old
 
@@ -24,6 +29,7 @@ struct FileOrganizerView: View {
         var title: String {
             switch self {
             case .duplicates: return AppText.text(.duplicateFilesCategory)
+            case .similar: return AppText.text(.similarImages)
             case .large: return AppText.text(.largeFilesCategory)
             case .old: return AppText.text(.oldFilesCategory)
             }
@@ -32,6 +38,7 @@ struct FileOrganizerView: View {
         var symbol: String {
             switch self {
             case .duplicates: return "square.on.square"
+            case .similar: return "photo.stack"
             case .large: return "externaldrive.fill"
             case .old: return "clock.arrow.circlepath"
             }
@@ -40,6 +47,7 @@ struct FileOrganizerView: View {
         var subtitle: String {
             switch self {
             case .duplicates: return AppText.text(.byteForByteIdenticalFilesWithOneCopyProtected)
+            case .similar: return AppText.text(.visuallySimilarImagesFoundUsingOnDeviceAnalysis)
             case .large: return AppText.text(.personalFilesLargeEnoughToReviewIndividually)
             case .old: return AppText.text(.filesNotChangedForAtLeastSixMonths)
             }
@@ -111,16 +119,21 @@ struct FileOrganizerView: View {
             Divider()
             if isScanning {
                 scanningContent
+            } else if !scanModel.hasSystemScanAccess {
+                permissionContent
             } else if let selectedTab {
                 detailContent(for: selectedTab)
             } else {
                 overviewCards
             }
         }
-        .task(id: targetURL) {
-            await runScan()
-        }
         .accessibilityIdentifier("fileOrganizer")
+        .onAppear {
+            importSharedOrganizerResultsIfNeeded()
+        }
+        .onChange(of: scanModel.items.map(\.id)) {
+            importSharedOrganizerResultsIfNeeded()
+        }
     }
 
     private var header: some View {
@@ -147,15 +160,18 @@ struct FileOrganizerView: View {
                 Spacer()
 
                 HStack(spacing: 10) {
-                    Button(AppText.text(.currentUserFolder)) {
-                        targetURL = FileManager.default.homeDirectoryForCurrentUser
+                    if let scanDuration, !isScanning {
+                        Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                     }
-                    .disabled(targetURL == FileManager.default.homeDirectoryForCurrentUser || isScanning)
-
-                    Button(AppText.text(.chooseFolder)) {
-                        chooseFolder()
+                    let buttonTitleKey: AppTextKey = items.isEmpty ? .startScan : .scanAgain
+                    Button(AppText.text(buttonTitleKey)) {
+                        startScan()
                     }
-                    .disabled(isScanning)
+                    .buttonStyle(.borderedProminent)
+                    .tint(LumaStyle.cobalt)
+                    .disabled(!scanModel.hasSystemScanAccess || isScanning)
                 }
             }
 
@@ -175,7 +191,10 @@ struct FileOrganizerView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 16)], spacing: 16) {
                     ForEach(OrganizerTab.allCases) { tab in
                         let tabItems = items(for: tab)
-                        let totalBytes = tabItems.reduce(0) { $0 + $1.size }
+                        let summaryItems = tab == .duplicates
+                            ? tabItems.filter { $0.safety != .protected }
+                            : tabItems
+                        let totalBytes = summaryItems.reduce(0) { $0 + $1.size }
                         
                         Button {
                             selectedTab = tab
@@ -200,7 +219,7 @@ struct FileOrganizerView: View {
                                     .lineLimit(2)
 
                                 HStack {
-                                    Text(AppText.format(.valueItemsValue, tabItems.count, totalBytes.formattedBytes))
+                                    Text(AppText.format(.valueItemsValue, summaryItems.count, totalBytes.formattedBytes))
                                         .font(.headline)
                                         .foregroundStyle(LumaStyle.cobalt)
                                     Spacer()
@@ -225,6 +244,8 @@ struct FileOrganizerView: View {
         switch tab {
         case .duplicates:
             duplicateDetailView
+        case .similar:
+            similarImagesDetailView
         case .large:
             largeFilesDetailView
         case .old:
@@ -282,6 +303,58 @@ struct FileOrganizerView: View {
                 }
                 .listStyle(.inset)
                 
+                actionBar(for: tabItems)
+            }
+        }
+    }
+
+    private var similarImagesDetailView: some View {
+        let tabItems = items(for: .similar)
+        let grouped = Dictionary(grouping: tabItems, by: { $0.duplicateGroup ?? $0.displayName })
+        let sortedGroupKeys = grouped.keys.sorted { key1, key2 in
+            let bytes1 = grouped[key1]?.reduce(0) { $0 + $1.size } ?? 0
+            let bytes2 = grouped[key2]?.reduce(0) { $0 + $1.size } ?? 0
+            return bytes1 > bytes2
+        }
+
+        return VStack(spacing: 0) {
+            HStack {
+                Label(AppText.text(.bestReferenceKeptAutomatically), systemImage: "photo.badge.checkmark")
+                    .font(.subheadline)
+                    .foregroundStyle(LumaStyle.jade)
+                Spacer()
+            }
+            .padding(.horizontal, 36)
+            .padding(.vertical, 12)
+            .background(Color.lumaSecondarySurface.opacity(0.4))
+
+            Divider()
+
+            if tabItems.isEmpty {
+                emptyStateView(message: AppText.text(.nothingToReviewHere))
+            } else {
+                List {
+                    ForEach(sortedGroupKeys, id: \.self) { groupKey in
+                        if let groupItems = grouped[groupKey] {
+                            Section {
+                                ForEach(groupItems) { item in
+                                    duplicateItemRow(item: item)
+                                }
+                            } header: {
+                                HStack {
+                                    Text(groupItems.first?.displayName ?? groupKey)
+                                        .font(.headline)
+                                    Spacer()
+                                    Text(AppText.format(.valueFiles, groupItems.count))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                .listStyle(.inset)
+
                 actionBar(for: tabItems)
             }
         }
@@ -491,16 +564,58 @@ struct FileOrganizerView: View {
 
     private var scanningContent: some View {
         VStack(spacing: 18) {
-            ProgressView()
-                .controlSize(.large)
+            ProgressView(
+                value: scanProgressStatus?.fractionCompleted ?? 0
+            )
+            .frame(width: 360)
+            .tint(LumaStyle.cobalt)
             Text(AppText.text(.scanning))
                 .font(.title3.weight(.semibold))
-            Text(targetURL.path(percentEncoded: false))
+            Text(scanProgressStatus?.currentContainerPath
+                ?? targetURL.path(percentEncoded: false)
+            )
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text(AppText.format(
+                .percentComplete,
+                Int((scanProgressStatus?.fractionCompleted ?? 0) * 100)
+            ))
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+            Button(AppText.text(.cancel)) {
+                scanTask?.cancel()
+                scanTask = nil
+                scanProgressStatus = nil
+                isScanning = false
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, 60)
+    }
+
+    private var permissionContent: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.badge.clock")
+                .font(.system(size: 44))
+                .foregroundStyle(LumaStyle.cobalt)
+            Text(AppText.text(.systemScanAccess))
+                .font(.title3.weight(.semibold))
+            Text(AppText.text(.systemScanAccessRequired))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+            Button(AppText.text(.grantAccess)) {
+                scanModel.grantSystemAccessWithoutScanning()
+                if let homeURL = scanModel.homeURL {
+                    targetURL = homeURL
+                }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
     }
 
     private func emptyStateView(message: String) -> some View {
@@ -519,6 +634,8 @@ struct FileOrganizerView: View {
         switch tab {
         case .duplicates:
             return items.filter { $0.category == .duplicateFiles }
+        case .similar:
+            return items.filter { $0.category == .similarImages }
         case .large:
             return items.filter { $0.category == .largeFiles }
         case .old:
@@ -535,36 +652,91 @@ struct FileOrganizerView: View {
         }
     }
 
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.title = AppText.text(.chooseAFolderToScan)
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        targetURL = url
+    private func startScan() {
+        scanTask?.cancel()
+        scanTask = Task {
+            await runScan()
+        }
+    }
+
+    private func importSharedOrganizerResultsIfNeeded() {
+        guard !isScanning else { return }
+        let sharedItems = scanModel.items.filter {
+            $0.category.section == .organizer
+        }
+        let sharedIDs = Set(sharedItems.map(\.id))
+        guard !sharedItems.isEmpty,
+              sharedIDs != importedSharedOrganizerIDs else {
+            return
+        }
+        items = sharedItems
+        importedSharedOrganizerIDs = sharedIDs
+        if let homeURL = scanModel.homeURL {
+            targetURL = homeURL
+        }
     }
 
     private func runScan() async {
+        guard scanModel.hasSystemScanAccess,
+              let homeURL = scanModel.homeURL else {
+            scanModel.grantSystemAccessWithoutScanning()
+            return
+        }
+        targetURL = homeURL
         isScanning = true
+        scanDuration = nil
+        scanProgressStatus = nil
         selectedIDs.removeAll()
+        let startedAt = Date()
         let scanner = FileScanService()
-        let didStart = targetURL.startAccessingSecurityScopedResource()
-        defer { if didStart { targetURL.stopAccessingSecurityScopedResource() } }
+        let roots = scanModel.authorizedRoots
+        let scopedRoots = roots.filter { $0.startAccessingSecurityScopedResource() }
+        defer {
+            for root in scopedRoots {
+                root.stopAccessingSecurityScopedResource()
+            }
+        }
         do {
-            let output = try await scanner.scan(root: targetURL, progress: { _ in }, moduleProgress: { _ in })
-            items = output.items.filter { $0.category.section == .organizer }
+            items = try await scanner.scanSingleModule(
+                .organizer,
+                roots: roots,
+                progress: { status in
+                    await MainActor.run {
+                        scanProgressStatus = status
+                    }
+                },
+                moduleProgress: { _ in }
+            )
+        } catch is CancellationError {
+            scanProgressStatus = nil
+            isScanning = false
+            return
         } catch {
             items = []
         }
+        guard !Task.isCancelled else {
+            scanProgressStatus = nil
+            isScanning = false
+            return
+        }
+        scanDuration = Date().timeIntervalSince(startedAt)
+        scanProgressStatus = nil
+        scanTask = nil
         isScanning = false
     }
 
     private func cleanSelected(selectedItems: [ScanItem]) async {
+        let roots = scanModel.authorizedRoots
+        let scopedRoots = roots.filter { $0.startAccessingSecurityScopedResource() }
+        defer {
+            for root in scopedRoots {
+                root.stopAccessingSecurityScopedResource()
+            }
+        }
         let cleaner = CleanupService()
         let outcome = await cleaner.moveToTrash(
             items: selectedItems,
-            authorizedRoots: [targetURL],
+            authorizedRoots: roots,
             protectedRuntimeRoots: [Bundle.main.bundleURL]
         )
         let removedPaths = Set(outcome.removedURLs.map { $0.standardizedFileURL.path })

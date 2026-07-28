@@ -26,6 +26,8 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
     case similarImages
     case dockerData
     case timeMachineSnapshots
+    case unusedLanguageFiles
+    case malwareSignals
 
     var id: String { rawValue }
 
@@ -56,6 +58,8 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
         case .similarImages: return AppText.text(.similarImages)
         case .dockerData: return AppText.text(.dockerData)
         case .timeMachineSnapshots: return AppText.text(.timeMachineSnapshots)
+        case .unusedLanguageFiles: return AppText.text(.unusedLanguageFiles)
+        case .malwareSignals: return AppText.text(.malwareSignals)
         }
     }
 
@@ -86,6 +90,8 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
         case .similarImages: return .visuallySimilarImagesFoundUsingOnDeviceAnalysis
         case .dockerData: return .dockerVirtualMachineAndContainerDataManageItInDockerDesktop
         case .timeMachineSnapshots: return .localSnapshotsAreShownForAwarenessAndAreNotDeletedHere
+        case .unusedLanguageFiles: return .unusedLanguagesInApplications
+        case .malwareSignals: return .suspiciousLaunchSignals
         }
     }
 
@@ -118,6 +124,8 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
         case .similarImages: return "photo.stack"
         case .dockerData: return "shippingbox.circle"
         case .timeMachineSnapshots: return "clock.arrow.circlepath"
+        case .unusedLanguageFiles: return "character.book.closed"
+        case .malwareSignals: return "shield.trianglebadge.exclamationmark"
         }
     }
 
@@ -125,9 +133,9 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
         switch self {
         case .systemCache, .appUpdaterCache, .xcodeJunk, .packageCache, .downloadsInstallers,
              .trash, .browserCache, .projectBuildCache, .systemLogs, .mailAttachments,
-             .iosBackups, .chatCaches:
+             .iosBackups, .chatCaches, .dockerData, .timeMachineSnapshots, .unusedLanguageFiles:
             return .cleanupCenter
-        case .privacyData, .browserExtensions, .quarantineItems:
+        case .privacyData, .browserExtensions, .quarantineItems, .malwareSignals:
             return .security
         case .loginItems, .backgroundItems:
             return .startup
@@ -135,8 +143,6 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
             return .applications
         case .largeFiles, .oldFiles, .duplicateFiles, .similarImages:
             return .organizer
-        case .dockerData, .timeMachineSnapshots:
-            return .cleanupCenter
         }
     }
 

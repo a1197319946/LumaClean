@@ -8,9 +8,29 @@ struct LumaCleanApp: App {
     @StateObject private var purchases = PurchaseManager()
 
     init() {
-        let settings = SettingsStore(languageOverride: Self.testLanguageOverride)
+        let defaults = Self.runtimeDefaults
+        let settings = SettingsStore(
+            defaults: defaults,
+            languageOverride: Self.testLanguageOverride
+        )
         _settings = StateObject(wrappedValue: settings)
-        _scanModel = StateObject(wrappedValue: ScanViewModel(settings: settings))
+        _scanModel = StateObject(wrappedValue: ScanViewModel(
+            quota: FreeQuotaStore(defaults: defaults),
+            history: HistoryStore(defaults: defaults),
+            settings: settings
+        ))
+    }
+
+    private static var runtimeDefaults: UserDefaults {
+        #if DEBUG
+        guard isTestingEnvironment else { return .standard }
+        let suiteName = "app.lumaclean.mac.ui-tests"
+        let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+        defaults.removePersistentDomain(forName: suiteName)
+        return defaults
+        #else
+        return .standard
+        #endif
     }
 
     private static var testLanguageOverride: AppLanguage? {
@@ -26,6 +46,33 @@ struct LumaCleanApp: App {
         #endif
     }
 
+    private static var isTestingEnvironment: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("--ui-test-fixture")
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        #else
+        return false
+        #endif
+    }
+
+    private var isMenuBarInserted: Binding<Bool> {
+        Binding(
+            get: {
+                #if DEBUG
+                if Self.isTestingEnvironment { return false }
+                #endif
+                return settings.showMenuBarCompanion
+            },
+            set: { newValue in
+                #if DEBUG
+                guard !Self.isTestingEnvironment else { return }
+                #endif
+                settings.setMenuBarCompanionVisible(newValue)
+            }
+        )
+    }
+
+    @SceneBuilder
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -42,15 +89,25 @@ struct LumaCleanApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(after: .newItem) {
-                Button(AppText.text(.selectFolder)) { scanModel.chooseFolder() }
+                Button(AppText.text(.manageSystemScanAccess)) {
+                    scanModel.grantSystemAccessWithoutScanning()
+                }
                     .keyboardShortcut("o", modifiers: [.command])
+                    .disabled(scanModel.hasSystemScanAccess)
                 Button(AppText.text(.scanAgain)) { scanModel.startScan() }
                     .keyboardShortcut("r", modifiers: [.command])
-                    .disabled(scanModel.rootURL == nil)
+                    .disabled(!scanModel.hasSystemScanAccess)
             }
             CommandMenu(AppText.text(.store)) {
                 Button(AppText.text(.restorePurchases)) { Task { await purchases.restore() } }
             }
         }
+
+        MenuBarExtra(isInserted: isMenuBarInserted) {
+            MenuBarCompanionView()
+        } label: {
+            MenuBarCompanionLabelView(settings: settings)
+        }
+        .menuBarExtraStyle(.window)
     }
 }

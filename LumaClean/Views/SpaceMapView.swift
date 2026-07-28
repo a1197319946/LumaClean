@@ -14,11 +14,6 @@ struct SpaceMapView: View {
                 bottomBar
             }
         }
-        .onAppear {
-            if spaceMap.currentURL == nil {
-                spaceMap.scan(root: URL(fileURLWithPath: "/"))
-            }
-        }
         .alert(AppText.text(.spaceMap), isPresented: Binding(
             get: { spaceMap.cleanupMessage != nil },
             set: { if !$0 { spaceMap.cleanupMessage = nil } }
@@ -43,10 +38,17 @@ struct SpaceMapView: View {
                 if spaceMap.history.count > 1 {
                     Button(AppText.text(.back)) { spaceMap.goBack() }
                 }
-                Button(AppText.text(.macintoshHd)) {
-                    spaceMap.scan(root: URL(fileURLWithPath: "/"))
+                if let scanDuration = spaceMap.scanDuration,
+                   spaceMap.phase != .scanning {
+                    Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
-                .disabled(spaceMap.currentURL?.path == "/" && spaceMap.phase != .failed(""))
+                Button(AppText.text(.startSpaceMapScan)) {
+                    startDefaultScan()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(spaceMap.phase == .scanning)
                 Button(AppText.text(.changeFolder)) {
                     spaceMap.chooseFolder()
                 }
@@ -66,10 +68,16 @@ struct SpaceMapView: View {
     private var content: some View {
         switch spaceMap.phase {
         case .idle:
-            ContentUnavailableView(AppText.text(.chooseAScanFolderFirst),
-                systemImage: "folder.badge.plus",
-                description: Text(AppText.text(.spaceMapUsesTheSameExplicitFolderPermissionAsSmartScan))
-            )
+            ContentUnavailableView {
+                Label(AppText.text(.spaceMap), systemImage: "folder.badge.plus")
+            } description: {
+                Text(AppText.text(.spaceMapNotScannedYet))
+            } actions: {
+                Button(AppText.text(.startSpaceMapScan)) {
+                    startDefaultScan()
+                }
+                .buttonStyle(.borderedProminent)
+            }
         case .scanning:
             VStack(spacing: 16) {
                 ProgressView(value: spaceMap.progress)
@@ -190,5 +198,21 @@ struct SpaceMapView: View {
     private func relativeWidth(_ item: SpaceMapItem) -> CGFloat {
         let largest = Double(max(1, spaceMap.items.first?.size ?? 1))
         return max(0.025, min(1, Double(item.size) / largest))
+    }
+
+    private func startDefaultScan() {
+        if let target = spaceMap.currentURL {
+            spaceMap.scan(root: target)
+        } else if let homeURL = scanModel.homeURL {
+            spaceMap.scan(
+                root: homeURL,
+                securityScopeRoot: homeURL,
+                knownRestrictedItems: scanModel.items.filter {
+                    FastDirectorySizer.isPrivacyRestrictedContainerData($0.url)
+                }
+            )
+        } else {
+            scanModel.grantSystemAccessWithoutScanning()
+        }
     }
 }

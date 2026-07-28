@@ -29,6 +29,8 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case aPassiveViewOfStorageHealthRecentScanResultsAndCleanupActivity
     case aPrivateTotalsOnlyHistoryOfSmartScansAndCompletedCleanups
     case accessIsGrantedByMacOsAndStoredAsASecurityScopedBookmarkOnThisMac
+    case accessGranted
+    case accessRequired
     case active
     case activity
     case addToProtectedList
@@ -49,6 +51,8 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case applicationReview
     case applicationView
     case applications
+    case applicationsNotOpenedForAtLeastSixMonths
+    case applicationsFolder
     case applyingSelectedRecommendations
     case apps
     case appsVersionsAndAssociatedFiles
@@ -154,12 +158,20 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case followSystem
     case followTheSystemOrKeepLumacleanInLightOrDarkMode
     case forgetAccess
+    case forgetSystemAccess
     case foundForReview
     case free
     case freeAllowanceValue
+    case grantAccess
+    case grantApplicationsFolderAccess
+    case grantApplicationsFolderAccessDescription
+    case grantHomeFolderAccess
+    case grantHomeFolderAccessDescription
+    case grantTheRequestedSystemFolderToContinue
     case good
     case hiddenItem
     case history
+    case homeFolder
     case howDoIRestorePro
     case inAppUpdates
     case individualReviewRequired
@@ -181,6 +193,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case largeOldDuplicateAndSimilarFiles
     case largePersonalFileOpenOrRevealItBeforeRemoving
     case lastSmartScanCheckedValueFilesInValue
+    case lastUsed
     case library
     case light
     case loadingAppStorePrices
@@ -220,6 +233,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case macStorageHealth
     case mailAttachments
     case makeSpaceKeepControl
+    case manageSystemScanAccess
     case manageSubscription
     case manualUpdates
     case materialPolicyChangesWillBeReflectedInTheAppAndAtHttpsLumacleanAppPrivacyContactPrivacyLumaclean
@@ -370,6 +384,10 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case system
     case systemAppCaches
     case systemCleanup
+    case systemScanAccess
+    case systemScanAccessDescription
+    case systemScanAccessReady
+    case systemScanAccessRequired
     case temporaryCachesAndLogsThatAppsCanRecreate
     case temporaryFileCreatedDuringNormalAppActivity
     case termsOfUse
@@ -401,6 +419,50 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case unlimitedCleanupSmartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates
     case unlockUnlimitedCleanup
     case upgradeToPro
+    case unusedLanguageFiles
+    case unusedApplications
+    case malwareSignals
+    case appUpdater
+    case outdatedApps
+    case allAppsUpToDate
+    case checkForUpdates
+    case scanCompletedInValueSeconds
+    case updateInformationUnavailable
+    case macAppStoreUpdateInformationIsUnavailableForThisApplication
+    case quickLookPlugins
+    case preferencePanes
+    case internetPlugins
+    case inputMethods
+    case audioPlugins
+    case menuBarCompanion
+    case showMenuBarCompanionInTopMenuBar
+    case realTimeMonitoringOfCpuMemoryDiskBatteryAndNetworkSpeed
+    case cpuUsage
+    case ramUsage
+    case networkSpeed
+    case batteryHealth
+    case batteryLevel
+    case batteryPower
+    case batteryStatus
+    case freeRamNow
+    case flushDnsCache
+    case purgeRamMemory
+    case reindexSpotlight
+    case rebuildLaunchServices
+    case runSelectedMaintenance
+    case maintenanceTasksCompleted
+    case maintenanceRequiresAPrivilegedHelperAndIsUnavailableInThisAppStoreBuild
+    case extensions
+    case moveThisExtensionToTrash
+    case manageSystemExtensionsAndPlugins
+    case softwareUpdater
+    case scanForOutdatedApplications
+    case unusedLanguagesInApplications
+    case suspiciousLaunchSignals
+    case appUpdaterDescription
+    case extensionManagerDescription
+    case noItemsFound
+    case upToDate
     case useThisFolder
     case used
     case userAgentsAndBackgroundComponents
@@ -413,6 +475,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case valueFilesIndexed
     case valueItemsMovedToTrash
     case valueItemsValue
+    case valueItems
     case valueManuallyProtectedItems
     case valueOfValue
     case valueOfValueChecked
@@ -459,6 +522,66 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case over500Mb
     case allTimeRanges
     case keepOneCopyProtected
+    case cpuLoad
+    case memoryDetails
+    case topProcesses
+    case systemUsage
+    case userUsage
+    case idleUsage
+    case appMemory
+    case wiredMemory
+    case compressedMemory
+    case compactKilobytesValue
+    case compactMegabytesValue
+    case decimalPercentValue
+    case swapUsed
+    case diskReadWrite
+    case diskReadWriteValue
+    case downloadSpeed
+    case kilobytesPerSecondValue
+    case localAddress
+    case megabytesPerSecondValue
+    case menuBarCpuValue
+    case menuBarDiskValue
+    case menuBarNetworkValue
+    case menuBarRamValue
+    case networkTraffic
+    case networkInterface
+    case notAvailable
+    case powerSource
+    case processCpuValue
+    case speedPerSecondValue
+    case charging
+    case uploadSpeed
+    case wholePercentValue
+    case scanThisModule
+    case startSpaceMapScan
+    case spaceMapNotScannedYet
+    case newVersionAvailable
+    case update
+    case appExtensions
+    case showCpuInMenuBar
+    case showRamInMenuBar
+    case showDiskInMenuBar
+    case showNetInMenuBar
+    case systemJunk
+    case userCacheFiles
+    case userLogFiles
+    case selectSmart
+    case startScan
+    case selectAll
+    case deselectAll
+    case loginItemsDescription
+    case backgroundItemsDescription
+    case weChat
+    case google
+    case dingTalk
+    case weChatDeveloperTools
+    case chrome360
+    case microsoftEdge
+    case safari
+    case doubao
+    case figma
 }
 
 enum AppText {
@@ -474,6 +597,8 @@ enum AppText {
 
     private static let entries: [AppTextKey: Entry] = [
         .accessIsGrantedByMacOsAndStoredAsASecurityScopedBookmarkOnThisMac: Entry(english: "Access is granted by macOS and stored as a security-scoped bookmark on this Mac.", simplifiedChinese: "访问权限由 macOS 授予，并以安全范围书签保存在本机。"),
+        .accessGranted: Entry(english: "Access granted", simplifiedChinese: "已授权"),
+        .accessRequired: Entry(english: "Access required", simplifiedChinese: "需要授权"),
         .active: Entry(english: "Active", simplifiedChinese: "已激活"),
         .activity: Entry(english: "Activity", simplifiedChinese: "活动记录"),
         .addToProtectedList: Entry(english: "Add to Protected List", simplifiedChinese: "添加到保护列表"),
@@ -484,7 +609,7 @@ enum AppText {
         .analyzeLocalFiles: Entry(english: "Analyze Local Files", simplifiedChinese: "分析本机文件"),
         .analyzeScanFolder: Entry(english: "Analyze Scan Folder", simplifiedChinese: "分析扫描文件夹"),
         .aPassiveViewOfStorageHealthRecentScanResultsAndCleanupActivity: Entry(english: "A passive view of storage health, recent scan results, and cleanup activity.", simplifiedChinese: "集中查看存储健康、最近扫描结果和清理活动。"),
-        .appBundlesFoundInTheSelectedFolder: Entry(english: "App bundles found in the selected folder.", simplifiedChinese: "在所选文件夹中找到的应用包。"),
+        .appBundlesFoundInTheSelectedFolder: Entry(english: "App bundles found in the authorized Applications locations.", simplifiedChinese: "在已授权的应用程序位置中找到的应用包。"),
         .appearance: Entry(english: "Appearance", simplifiedChinese: "外观"),
         .appLanguage: Entry(english: "App Language", simplifiedChinese: "应用语言"),
         .appLeftovers: Entry(english: "App Leftovers", simplifiedChinese: "应用残留"),
@@ -493,6 +618,8 @@ enum AppText {
         .applicationRemoval: Entry(english: "Application Removal", simplifiedChinese: "应用移除"),
         .applicationReview: Entry(english: "Application Review", simplifiedChinese: "应用检查"),
         .applications: Entry(english: "Applications", simplifiedChinese: "应用程序"),
+        .applicationsNotOpenedForAtLeastSixMonths: Entry(english: "Apps with no recent Spotlight use record. When usage is unknown, only large apps older than six months are shown.", simplifiedChinese: "近期没有 Spotlight 使用记录的应用；使用时间未知时，仅显示超过半年且体积较大的应用。"),
+        .applicationsFolder: Entry(english: "Applications Folder", simplifiedChinese: "应用程序文件夹"),
         .applicationView: Entry(english: "Application view", simplifiedChinese: "应用视图"),
         .applyingSelectedRecommendations: Entry(english: "Applying selected recommendations", simplifiedChinese: "正在处理所选建议"),
         .apps: Entry(english: "Apps", simplifiedChinese: "应用"),
@@ -503,7 +630,7 @@ enum AppText {
         .available: Entry(english: "Available", simplifiedChinese: "可用"),
         .back: Entry(english: "Back", simplifiedChinese: "返回"),
         .backgroundItems: Entry(english: "Background Items", simplifiedChinese: "后台项目"),
-        .beforeContactingSupportNoteTheMacOsVersionLumacleanVersionSelectedFolderTypeAndTheExactMessageSh: Entry(english: "Before contacting support, note the macOS version, LumaClean version, selected folder type, and the exact message shown. Never send private files or full file paths unless you have removed personal information.", simplifiedChinese: "联系支持前，请记录 macOS 版本、LumaClean 版本、所选文件夹类型及屏幕上的完整提示。请勿发送私人文件或未经脱敏的完整文件路径。"),
+        .beforeContactingSupportNoteTheMacOsVersionLumacleanVersionSelectedFolderTypeAndTheExactMessageSh: Entry(english: "Before contacting support, note the macOS version, LumaClean version, system scan access status, and the exact message shown. Never send private files or full file paths unless you have removed personal information.", simplifiedChinese: "联系支持前，请记录 macOS 版本、LumaClean 版本、系统扫描授权状态及屏幕上的完整提示。请勿发送私人文件或未经脱敏的完整文件路径。"),
         .bestOpportunities: Entry(english: "Best opportunities", simplifiedChinese: "最佳清理机会"),
         .bestReferenceKeptAutomatically: Entry(english: "Best reference kept automatically.", simplifiedChinese: "已自动保护最佳参考图片。"),
         .bestValue: Entry(english: "BEST VALUE", simplifiedChinese: "最超值"),
@@ -529,8 +656,8 @@ enum AppText {
         .children: Entry(english: "Children", simplifiedChinese: "儿童"),
         .choose: Entry(english: "Choose", simplifiedChinese: "选择"),
         .chooseAFolder: Entry(english: "Choose a folder", simplifiedChinese: "选择文件夹"),
-        .chooseAFolderAndLumacleanWillExplainWhatIsUsingSpaceBeforeAnythingIsRemoved: Entry(english: "Choose a folder and LumaClean will explain what is using space before anything is removed.", simplifiedChinese: "选择一个文件夹；删除任何内容前，LumaClean 会先解释空间被什么占用。"),
-        .chooseAFolderContainingApplicationsOrGrantAccessToYourApplicationsFolder: Entry(english: "Choose a folder containing applications, or grant access to your Applications folder.", simplifiedChinese: "请选择包含应用的文件夹，或授予“应用程序”文件夹访问权限。"),
+        .chooseAFolderAndLumacleanWillExplainWhatIsUsingSpaceBeforeAnythingIsRemoved: Entry(english: "Grant system scan access and LumaClean will explain what is using space before anything is removed.", simplifiedChinese: "授予系统扫描权限后，LumaClean 会在删除任何内容前解释空间被什么占用。"),
+        .chooseAFolderContainingApplicationsOrGrantAccessToYourApplicationsFolder: Entry(english: "Grant access to your Applications folder to check installed apps.", simplifiedChinese: "请授权应用程序文件夹，以检查已安装的应用。"),
         .chooseAFolderToScan: Entry(english: "Choose a folder to scan", simplifiedChinese: "选择要扫描的文件夹"),
         .chooseAScanFolderFirst: Entry(english: "Choose a scan folder first", simplifiedChinese: "请先选择扫描文件夹"),
         .chooseFolder: Entry(english: "Choose Folder…", simplifiedChinese: "选择文件夹…"),
@@ -597,17 +724,25 @@ enum AppText {
         .focusedMaintenanceShortcuts: Entry(english: "Focused maintenance shortcuts", simplifiedChinese: "专注的维护快捷入口"),
         .focusedShortcutsForCommonCleanupAndMaintenanceJobs: Entry(english: "Focused shortcuts for common cleanup and maintenance jobs.", simplifiedChinese: "常用清理和维护工作的快捷入口。"),
         .folder: Entry(english: "folder", simplifiedChinese: "文件夹"),
-        .folderAccess: Entry(english: "Folder Access", simplifiedChinese: "文件夹访问"),
-        .folderAccessExpiredPleaseChooseTheFolderAgain: Entry(english: "Folder access expired. Please choose the folder again.", simplifiedChinese: "文件夹访问权限已失效，请重新选择。"),
+        .folderAccess: Entry(english: "System Scan Access", simplifiedChinese: "系统扫描权限"),
+        .folderAccessExpiredPleaseChooseTheFolderAgain: Entry(english: "System scan access expired. Grant access again in Settings.", simplifiedChinese: "系统扫描访问权限已失效，请在设置中重新授权。"),
         .followSystem: Entry(english: "Follow System", simplifiedChinese: "跟随系统"),
         .followTheSystemOrKeepLumacleanInLightOrDarkMode: Entry(english: "Follow the system or keep LumaClean in light or dark mode.", simplifiedChinese: "跟随系统，或始终使用浅色或深色模式。"),
         .forgetAccess: Entry(english: "Forget Access", simplifiedChinese: "忘记访问权限"),
+        .forgetSystemAccess: Entry(english: "Forget System Access", simplifiedChinese: "忘记系统扫描权限"),
         .foundForReview: Entry(english: "Found for review", simplifiedChinese: "待检查"),
         .free: Entry(english: "Free", simplifiedChinese: "免费版"),
         .freeAllowanceValue: Entry(english: "Free allowance: %@", simplifiedChinese: "免费额度：%@"),
+        .grantAccess: Entry(english: "Grant Access", simplifiedChinese: "授予访问权限"),
+        .grantApplicationsFolderAccess: Entry(english: "Grant Applications Folder Access", simplifiedChinese: "授予应用程序文件夹访问权限"),
+        .grantApplicationsFolderAccessDescription: Entry(english: "Select the Applications folder already highlighted by macOS, then choose Grant Access. LumaClean remembers this permission for future system scans.", simplifiedChinese: "请选择 macOS 已定位的“应用程序”文件夹，然后点击“授予访问权限”。LumaClean 会记住此权限，用于后续系统扫描。"),
+        .grantHomeFolderAccess: Entry(english: "Grant Home Folder Access", simplifiedChinese: "授予个人文件夹访问权限"),
+        .grantHomeFolderAccessDescription: Entry(english: "Select your Home folder already highlighted by macOS, then choose Grant Access. This one-time permission lets LumaClean find caches and developer data across your account.", simplifiedChinese: "请选择 macOS 已定位的个人文件夹，然后点击“授予访问权限”。完成这一次授权后，LumaClean 才能检查账户中的缓存和开发数据。"),
+        .grantTheRequestedSystemFolderToContinue: Entry(english: "Grant the requested system folder to continue.", simplifiedChinese: "请授予当前请求的系统文件夹后继续。"),
         .good: Entry(english: "Good", simplifiedChinese: "良好"),
         .hiddenItem: Entry(english: "Hidden item", simplifiedChinese: "隐藏项目"),
         .history: Entry(english: "History", simplifiedChinese: "历史记录"),
+        .homeFolder: Entry(english: "Home Folder", simplifiedChinese: "个人文件夹"),
         .howDoIRestorePro: Entry(english: "How do I restore Pro?", simplifiedChinese: "如何恢复 Pro？"),
         .inAppUpdates: Entry(english: "In-app updates", simplifiedChinese: "应用内更新"),
         .individualReviewRequired: Entry(english: "Individual review required", simplifiedChinese: "需要逐项检查"),
@@ -629,6 +764,7 @@ enum AppText {
         .largeOldDuplicateAndSimilarFiles: Entry(english: "Large, old, duplicate, and similar files", simplifiedChinese: "大文件、旧文件、重复文件和相似文件"),
         .largePersonalFileOpenOrRevealItBeforeRemoving: Entry(english: "Large personal file. Open or reveal it before removing.", simplifiedChinese: "较大的个人文件；移除前请打开或在访达中查看。"),
         .lastSmartScanCheckedValueFilesInValue: Entry(english: "Last Smart Scan checked %d files in %@.", simplifiedChinese: "上次智能扫描在 %2$@ 中检查了 %1$d 个文件。"),
+        .lastUsed: Entry(english: "Last used", simplifiedChinese: "上次使用"),
         .library: Entry(english: "Library", simplifiedChinese: "资料库"),
         .light: Entry(english: "Light", simplifiedChinese: "浅色"),
         .loadingAppStorePrices: Entry(english: "Loading App Store prices…", simplifiedChinese: "正在加载 App Store 价格…"),
@@ -649,17 +785,17 @@ enum AppText {
         .lowRiskItemsCanBeSelectedTogether: Entry(english: "Low-risk items can be selected together", simplifiedChinese: "低风险项目可统一选择"),
         .lowStorage: Entry(english: "Low storage", simplifiedChinese: "存储空间不足"),
         .lumaclean: Entry(english: "LumaClean", simplifiedChinese: "LumaClean"),
-        .lumacleanCouldNotAccessTheSelectedFolderChooseItAgainInSettings: Entry(english: "LumaClean could not access the selected folder. Choose it again in Settings.", simplifiedChinese: "LumaClean 无法访问所选文件夹，请在设置中重新选择。"),
+        .lumacleanCouldNotAccessTheSelectedFolderChooseItAgainInSettings: Entry(english: "LumaClean could not access a system scan location. Grant access again in Settings.", simplifiedChinese: "LumaClean 无法访问系统扫描位置，请在设置中重新授权。"),
         .lumacleanCouldNotRememberThisFolder: Entry(english: "LumaClean could not remember this folder.", simplifiedChinese: "LumaClean 无法记住此文件夹。"),
         .lumacleanDoesNotCollectPersonalDataUsageAnalyticsAdvertisingIdentifiersDiagnosticsOrTrackingData: Entry(english: "LumaClean does not collect personal data, usage analytics, advertising identifiers, diagnostics, or tracking data. The app has no account system and contains no advertising or analytics SDK.", simplifiedChinese: "LumaClean 不收集个人数据、使用分析、广告标识符、诊断数据或跟踪数据。应用没有账户系统，也不包含广告或分析 SDK。"),
         .lumacleanIsAGeneralAudienceUtilityAndDoesNotKnowinglyCollectInformationFromChildrenOrAnyoneElse: Entry(english: "LumaClean is a general-audience utility and does not knowingly collect information from children or anyone else.", simplifiedChinese: "LumaClean 是面向一般用户的工具，不会有意收集儿童或其他任何人的信息。"),
-        .lumacleanIsPrivateByDesignTheAppScansOnlyFoldersYouExplicitlySelectThroughTheMacOsFolderPickerFi: Entry(english: "LumaClean is private by design. The app scans only folders you explicitly select through the macOS folder picker. Filenames, paths, file contents, hashes, scan results, and cleanup history never leave your Mac.", simplifiedChinese: "LumaClean 将隐私作为默认设计。应用只扫描你通过 macOS 文件夹选择器明确选取的文件夹。文件名、路径、文件内容、哈希、扫描结果和清理历史都不会离开你的 Mac。"),
+        .lumacleanIsPrivateByDesignTheAppScansOnlyFoldersYouExplicitlySelectThroughTheMacOsFolderPickerFi: Entry(english: "LumaClean is private by design. System Scan covers only the Home and Applications folders you explicitly grant through the macOS picker. Filenames, paths, file contents, hashes, scan results, and cleanup history never leave your Mac.", simplifiedChinese: "LumaClean 将隐私作为默认设计。系统扫描只覆盖你通过 macOS 选择器明确授权的个人文件夹和应用程序文件夹。文件名、路径、文件内容、哈希、扫描结果和清理历史都不会离开你的 Mac。"),
         .lumacleanNeedsPermissionThroughTheStandardMacOsFolderPicker: Entry(english: "LumaClean needs permission through the standard macOS folder picker.", simplifiedChinese: "LumaClean 需要通过 macOS 标准文件夹选择器获得权限。"),
-        .lumacleanOnlyReceivesAccessToTheFolderYouSelect: Entry(english: "LumaClean only receives access to the folder you select.", simplifiedChinese: "LumaClean 只能访问你选择的文件夹。"),
+        .lumacleanOnlyReceivesAccessToTheFolderYouSelect: Entry(english: "LumaClean receives access only to locations you explicitly grant.", simplifiedChinese: "LumaClean 只能访问你明确授权的位置。"),
         .lumacleanPro: Entry(english: "LumaClean Pro", simplifiedChinese: "LumaClean Pro"),
         .lumacleanProIsActive: Entry(english: "LumaClean Pro is active", simplifiedChinese: "LumaClean Pro 已激活"),
         .lumacleanProvidesStorageAnalysisAndFileManagementRecommendationsOnAnAsAvailableBasisClassificati: Entry(english: "LumaClean provides storage analysis and file-management recommendations on an “as available” basis. Classification is designed conservatively but cannot determine the personal value of a file. The app never permanently deletes files; macOS Trash behavior and recovery availability are controlled by the operating system and by you.", simplifiedChinese: "LumaClean 按“可用状态”提供存储分析和文件管理建议。分类逻辑采取保守设计，但无法判断文件的个人价值。应用不会永久删除文件；macOS 废纸篓的行为和恢复可用性由操作系统及你本人控制。"),
-        .lumacleanStoresYourAppearancePreferenceASecurityScopedBookmarkForTheFolderYouSelectedProtectedFi: Entry(english: "LumaClean stores your appearance preference, a security-scoped bookmark for the folder you selected, protected file paths, purchase entitlement information provided by Apple, and cleanup totals. Cleanup history contains a date, item count, and reclaimed byte total — never filenames or paths.", simplifiedChinese: "LumaClean 会在本机保存外观偏好、所选文件夹的安全范围书签、受保护文件路径、Apple 提供的购买权益状态，以及清理总量。清理历史只包含日期、项目数量和释放的字节数，不包含文件名或路径。"),
+        .lumacleanStoresYourAppearancePreferenceASecurityScopedBookmarkForTheFolderYouSelectedProtectedFi: Entry(english: "LumaClean stores your appearance preference, security-scoped bookmarks for Home and Applications, protected file paths, purchase entitlement information provided by Apple, and cleanup totals. Cleanup history contains a date, item count, and reclaimed byte total — never filenames or paths.", simplifiedChinese: "LumaClean 会在本机保存外观偏好、个人文件夹和应用程序文件夹的安全范围书签、受保护文件路径、Apple 提供的购买权益状态，以及清理总量。清理历史只包含日期、项目数量和释放的字节数，不包含文件名或路径。"),
         .lumacleanSupport: Entry(english: "LumaClean Support", simplifiedChinese: "LumaClean 支持"),
         .macAppStore: Entry(english: "Mac App Store", simplifiedChinese: "Mac App Store"),
         .macAppStoreAppsMustBeRemovedInFinderOrLaunchpad: Entry(english: "Mac App Store apps must be removed in Finder or Launchpad.", simplifiedChinese: "Mac App Store 应用必须在访达或启动台中移除。"),
@@ -668,6 +804,7 @@ enum AppText {
         .macStorageHealth: Entry(english: "Mac storage health", simplifiedChinese: "Mac 存储健康"),
         .mailAttachments: Entry(english: "Mail Attachments", simplifiedChinese: "邮件附件"),
         .makeSpaceKeepControl: Entry(english: "Make space. Keep control.", simplifiedChinese: "腾出空间，始终由你掌控。"),
+        .manageSystemScanAccess: Entry(english: "Manage System Scan Access…", simplifiedChinese: "管理系统扫描权限…"),
         .manageSubscription: Entry(english: "Manage Subscription", simplifiedChinese: "管理订阅"),
         .manualUpdates: Entry(english: "Manual updates", simplifiedChinese: "手动更新"),
         .materialPolicyChangesWillBeReflectedInTheAppAndAtHttpsLumacleanAppPrivacyContactPrivacyLumaclean: Entry(english: "Material policy changes will be reflected in the app and at https://lumaclean.app/privacy. Contact privacy@lumaclean.app with privacy questions.", simplifiedChinese: "重大政策变更会在应用内及 https://lumaclean.app/privacy 更新。如有隐私问题，请联系 privacy@lumaclean.app。"),
@@ -818,6 +955,10 @@ enum AppText {
         .system: Entry(english: "System", simplifiedChinese: "跟随系统"),
         .systemAppCaches: Entry(english: "System & App Caches", simplifiedChinese: "系统与应用缓存"),
         .systemCleanup: Entry(english: "System Cleanup", simplifiedChinese: "系统清理"),
+        .systemScanAccess: Entry(english: "System Scan Access", simplifiedChinese: "系统扫描权限"),
+        .systemScanAccessDescription: Entry(english: "One-time access to your Home and Applications folders lets every future Smart Scan cover the Mac automatically.", simplifiedChinese: "一次授权个人文件夹和应用程序文件夹后，以后的智能扫描会自动覆盖这台 Mac。"),
+        .systemScanAccessReady: Entry(english: "System scan ready", simplifiedChinese: "系统扫描已就绪"),
+        .systemScanAccessRequired: Entry(english: "Grant one-time system scan access to Home and Applications. Future scans start immediately without choosing a folder.", simplifiedChinese: "请一次性授权个人文件夹和应用程序文件夹；之后无需再选择文件夹，扫描可直接开始。"),
         .temporaryCachesAndLogsThatAppsCanRecreate: Entry(english: "Temporary caches and logs that apps can recreate.", simplifiedChinese: "应用可以重新生成的临时缓存和日志。"),
         .temporaryFileCreatedDuringNormalAppActivity: Entry(english: "Temporary file created during normal app activity.", simplifiedChinese: "应用正常运行时产生的临时文件。"),
         .termsOfUse: Entry(english: "Terms of Use", simplifiedChinese: "使用条款"),
@@ -826,10 +967,10 @@ enum AppText {
         .theAppStoreTookTooLongToRespondTryAgain: Entry(english: "The App Store took too long to respond. Try again.", simplifiedChinese: "App Store 响应超时，请重试。"),
         .theDiskRootIsProtected: Entry(english: "The disk root is protected.", simplifiedChinese: "磁盘根目录受保护。"),
         .theItemIsOutsideAFolderYouExplicitlyAuthorized: Entry(english: "The item is outside a folder you explicitly authorized.", simplifiedChinese: "该项目位于你明确授权的文件夹之外。"),
-        .theMacAppStoreSandboxAllowsLumacleanToAccessOnlyFoldersYouSelectThroughTheStandardMacOsPicker: Entry(english: "The Mac App Store sandbox allows LumaClean to access only folders you select through the standard macOS picker.", simplifiedChinese: "Mac App Store 沙盒只允许 LumaClean 访问你通过 macOS 标准选择器选取的文件夹。"),
+        .theMacAppStoreSandboxAllowsLumacleanToAccessOnlyFoldersYouSelectThroughTheStandardMacOsPicker: Entry(english: "The Mac App Store sandbox lets LumaClean remember Home and Applications only after you grant each location through the standard macOS picker.", simplifiedChinese: "Mac App Store 沙盒要求你通过 macOS 标准选择器分别授权个人文件夹和应用程序文件夹，LumaClean 才能记住访问权限。"),
         .theme: Entry(english: "Theme", simplifiedChinese: "主题"),
         .thereAreNoVisibleOrHiddenItemsToMap: Entry(english: "There are no visible or hidden items to map.", simplifiedChinese: "没有可用于空间映射的可见或隐藏项目。"),
-        .theSelectedFolderHasNoMatchingItemsInThisCategory: Entry(english: "The selected folder has no matching items in this category.", simplifiedChinese: "所选文件夹中没有符合此分类的项目。"),
+        .theSelectedFolderHasNoMatchingItemsInThisCategory: Entry(english: "System Scan found no matching items in this category.", simplifiedChinese: "系统扫描未在此分类中发现符合条件的项目。"),
         .theseTermsGovernUseOfLumacleanYouRemainInControlOfEverySelectedFileAndAreResponsibleForReviewing: Entry(english: "These Terms govern use of LumaClean. You remain in control of every selected file and are responsible for reviewing items before moving them to Trash.", simplifiedChinese: "本条款适用于 LumaClean。你始终控制所有已选文件，并有责任在移入废纸篓前检查相关项目。"),
         .thisCanTakeLongerForFoldersWithManyNestedFiles: Entry(english: "This can take longer for folders with many nested files.", simplifiedChinese: "包含大量嵌套文件的文件夹可能需要更长时间。"),
         .thisFolderIsEmpty: Entry(english: "This folder is empty", simplifiedChinese: "此文件夹为空"),
@@ -861,6 +1002,7 @@ enum AppText {
         .valueFilesIndexed: Entry(english: "%d files indexed", simplifiedChinese: "已索引 %d 个文件"),
         .valueItemsMovedToTrash: Entry(english: "%d items moved to Trash", simplifiedChinese: "已将 %d 个项目移到废纸篓"),
         .valueItemsValue: Entry(english: "%d items · %@", simplifiedChinese: "%d 个项目 · %@"),
+        .valueItems: Entry(english: "%d items", simplifiedChinese: "%d 个项目"),
         .valueManuallyProtectedItems: Entry(english: "%d manually protected items", simplifiedChinese: "%d 个手动保护项目"),
         .valueOfValue: Entry(english: "%d of %d", simplifiedChinese: "%d/%d"),
         .valueOfValueChecked: Entry(english: "%d of %d checked", simplifiedChinese: "已检查 %d/%d"),
@@ -879,26 +1021,26 @@ enum AppText {
         .waiting: Entry(english: "Waiting", simplifiedChinese: "等待中"),
         .weAnalyzedValueAndFoundSpaceYouCanReclaimWithoutAffectingWhatMatters: Entry(english: "We analyzed %@ and found space you can reclaim without affecting what matters.", simplifiedChinese: "我们已分析 %@，并找到了可释放且不会影响重要内容的空间。"),
         .whyAreSomeFilesProtected: Entry(english: "Why are some files protected?", simplifiedChinese: "为什么有些文件被保护？"),
-        .whyDoesLumacleanAskMeToChooseAFolder: Entry(english: "Why does LumaClean ask me to choose a folder?", simplifiedChinese: "为什么 LumaClean 要求我选择文件夹？"),
+        .whyDoesLumacleanAskMeToChooseAFolder: Entry(english: "Why does LumaClean ask for system scan access?", simplifiedChinese: "为什么 LumaClean 需要系统扫描访问权限？"),
         .whyThese: Entry(english: "Why these?", simplifiedChinese: "为什么推荐？"),
         .xcodeData: Entry(english: "Xcode Data", simplifiedChinese: "Xcode 数据"),
         .youCanRestoreTheseItemsFromTrashUntilItIsEmptied: Entry(english: "You can restore these items from Trash until it is emptied.", simplifiedChinese: "清空废纸篓前，你都可以恢复这些项目。"),
-        .youCanRevokeFolderAccessWithForgetAccessClearCleanupHistoryRemoveProtectedPathsOrDeleteTheAppAnd: Entry(english: "You can revoke folder access with “Forget Access,” clear cleanup history, remove protected paths, or delete the app and its container. Items cleaned by LumaClean are moved to the system Trash and remain recoverable until Trash is emptied.", simplifiedChinese: "你可以使用“忘记访问权限”撤销文件夹权限、清空清理历史、移除受保护路径，或删除应用及其容器。LumaClean 清理的项目会移到系统废纸篓，在废纸篓被清空前仍可恢复。"),
-        .youChooseTheFolder: Entry(english: "You choose the folder", simplifiedChinese: "由你选择文件夹"),
+        .youCanRevokeFolderAccessWithForgetAccessClearCleanupHistoryRemoveProtectedPathsOrDeleteTheAppAnd: Entry(english: "You can revoke system scan access with “Forget System Access,” clear cleanup history, remove protected paths, or delete the app and its container. Items cleaned by LumaClean are moved to the system Trash and remain recoverable until Trash is emptied.", simplifiedChinese: "你可以使用“忘记系统访问权限”撤销系统扫描权限、清空清理历史、移除受保护路径，或删除应用及其容器。LumaClean 清理的项目会移到系统废纸篓，在废纸篓被清空前仍可恢复。"),
+        .youChooseTheFolder: Entry(english: "You grant each location", simplifiedChinese: "由你逐项授权"),
         .youReviewEveryItem: Entry(english: "You review every item", simplifiedChinese: "每个项目都可检查"),
         .yourRecommendationsAreReady: Entry(english: "Your recommendations are ready", simplifiedChinese: "检查建议已准备好"),
         .movedValueItemsToTrashValueItemsCouldNotBeMoved: Entry(english: "Moved %d items to Trash. %d items could not be moved.", simplifiedChinese: "已将 %d 个项目移到废纸篓；有 %d 个项目未能移动。"),
         .percentComplete: Entry(english: "%d%% complete", simplifiedChinese: "已完成 %d%%"),
-        .privacyPolicyContent: Entry(english: "Effective date: July 18, 2026\n\nLumaClean is private by design. The app scans only folders you explicitly select through the macOS folder picker. Filenames, paths, file contents, hashes, scan results, and cleanup history never leave your Mac.\n\nData collection\nLumaClean does not collect personal data, usage analytics, advertising identifiers, diagnostics, or tracking data. The app has no account system and contains no advertising or analytics SDK.\n\nLocal data\nLumaClean stores your appearance preference, a security-scoped bookmark for the folder you selected, protected file paths, purchase entitlement information provided by Apple, and cleanup totals. Cleanup history contains a date, item count, and reclaimed byte total — never filenames or paths.\n\nPurchases\nPurchases are processed by Apple through the App Store. Apple may process purchase and account information under Apple’s privacy policy. LumaClean receives only the verified entitlement required to unlock Pro features.\n\nDeletion and choices\nYou can revoke folder access with “Forget Access,” clear cleanup history, remove protected paths, or delete the app and its container. Items cleaned by LumaClean are moved to the system Trash and remain recoverable until Trash is emptied.\n\nChildren\nLumaClean is a general-audience utility and does not knowingly collect information from children or anyone else.\n\nChanges and contact\nMaterial policy changes will be reflected in the app and at https://lumaclean.app/privacy. Contact privacy@lumaclean.app with privacy questions.", simplifiedChinese: "生效日期：2026 年 7 月 18 日\n\nLumaClean 将隐私作为默认设计。应用只扫描你通过 macOS 文件夹选择器明确选取的文件夹。文件名、路径、文件内容、哈希、扫描结果和清理历史都不会离开你的 Mac。\n\n数据收集\nLumaClean 不收集个人数据、使用分析、广告标识符、诊断数据或跟踪数据。应用没有账户系统，也不包含广告或分析 SDK。\n\n本机数据\nLumaClean 会在本机保存外观偏好、所选文件夹的安全范围书签、受保护文件路径、Apple 提供的购买权益状态，以及清理总量。清理历史只包含日期、项目数量和释放的字节数，不包含文件名或路径。\n\n购买\n购买由 Apple 通过 App Store 处理。Apple 可能依据其隐私政策处理购买与账户信息。LumaClean 只接收用于解锁 Pro 的已验证权益。\n\n删除与选择\n你可以使用“忘记访问权限”撤销文件夹权限、清空清理历史或保护列表，也可以删除应用及其容器。LumaClean 清理的项目会移到系统废纸篓，在废纸篓被清空前仍可恢复。\n\n儿童\nLumaClean 是面向一般用户的工具，不会有意收集儿童或其他任何人的信息。\n\n变更与联系\n重大政策变更会在应用内及 https://lumaclean.app/privacy 更新。如有隐私问题，请联系 privacy@lumaclean.app。"),
+        .privacyPolicyContent: Entry(english: "Effective date: July 27, 2026\n\nLumaClean is private by design. System Scan covers only the Home and Applications folders you explicitly grant through the standard macOS picker. Filenames, paths, file contents, hashes, scan results, and cleanup history never leave your Mac.\n\nData collection\nLumaClean does not collect personal data, usage analytics, advertising identifiers, diagnostics, or tracking data. The app has no account system and contains no advertising or analytics SDK.\n\nLocal data\nLumaClean stores your appearance preference, security-scoped bookmarks for Home and Applications, protected file paths, purchase entitlement information provided by Apple, and cleanup totals. Cleanup history contains a date, item count, and reclaimed byte total — never filenames or paths.\n\nSoftware update checks\nWhen you open Software Updater, LumaClean sends only the bundle identifiers of Mac App Store apps found in the authorized Applications locations to Apple’s iTunes Lookup API. Apple returns public version metadata. LumaClean does not send filenames, paths, file contents, hashes, scan results, or cleanup history.\n\nPurchases\nPurchases are processed by Apple through the App Store. Apple may process purchase and account information under Apple’s privacy policy. LumaClean receives only the verified entitlement required to unlock Pro features.\n\nDeletion and choices\nYou can revoke system scan access with “Forget System Access,” clear cleanup history, remove protected paths, or delete the app and its container. Items cleaned by LumaClean are moved to the system Trash and remain recoverable until Trash is emptied.\n\nChildren\nLumaClean is a general-audience utility and does not knowingly collect information from children or anyone else.\n\nChanges and contact\nMaterial policy changes will be reflected in the app and at https://lumaclean.app/privacy. Contact privacy@lumaclean.app with privacy questions.", simplifiedChinese: "生效日期：2026 年 7 月 27 日\n\nLumaClean 将隐私作为默认设计。系统扫描只覆盖你通过 macOS 标准选择器明确授权的个人文件夹和应用程序文件夹。文件名、路径、文件内容、哈希、扫描结果和清理历史都不会离开你的 Mac。\n\n数据收集\nLumaClean 不收集个人数据、使用分析、广告标识符、诊断数据或跟踪数据。应用没有账户系统，也不包含广告或分析 SDK。\n\n本机数据\nLumaClean 会在本机保存外观偏好、个人文件夹和应用程序文件夹的安全范围书签、受保护文件路径、Apple 提供的购买权益状态，以及清理总量。清理历史只包含日期、项目数量和释放的字节数，不包含文件名或路径。\n\n软件更新检查\n当你打开“软件更新”时，LumaClean 只会把已授权应用程序位置中的 Mac App Store 应用 bundle identifier 发送给 Apple iTunes Lookup API，以获取公开版本信息。LumaClean 不会发送文件名、路径、文件内容、哈希、扫描结果或清理历史。\n\n购买\n购买由 Apple 通过 App Store 处理。Apple 可能依据其隐私政策处理购买与账户信息。LumaClean 只接收用于解锁 Pro 的已验证权益。\n\n删除与选择\n你可以使用“忘记系统访问权限”撤销系统扫描权限、清空清理历史或保护列表，也可以删除应用及其容器。LumaClean 清理的项目会移到系统废纸篓，在废纸篓被清空前仍可恢复。\n\n儿童\nLumaClean 是面向一般用户的工具，不会有意收集儿童或其他任何人的信息。\n\n变更与联系\n重大政策变更会在应用内及 https://lumaclean.app/privacy 更新。如有隐私问题，请联系 privacy@lumaclean.app。"),
         .termsOfUseContent: Entry(english: "Effective date: July 18, 2026\n\nThese Terms govern use of LumaClean. You remain in control of every selected file and are responsible for reviewing items before moving them to Trash.\n\nLumaClean provides storage analysis and file-management recommendations on an “as available” basis. Classification is designed conservatively but cannot determine the personal value of a file. The app never permanently deletes files; macOS Trash behavior and recovery availability are controlled by the operating system and by you.\n\nPro subscriptions renew automatically unless cancelled at least 24 hours before the end of the current period. Payment and renewal are handled by Apple. You can manage or cancel a subscription in App Store account settings. A lifetime purchase unlocks Pro without a recurring fee for as long as LumaClean remains available and compatible. Refund requests are handled under Apple’s policies.\n\nDo not use LumaClean to access files you do not own or have permission to manage, interfere with system security, or violate applicable law.\n\nTo the maximum extent permitted by law, LumaClean’s liability is limited to the amount paid for the app during the previous 12 months. Consumer rights that cannot legally be waived remain unaffected.\n\nContact legal@lumaclean.app for legal questions.", simplifiedChinese: "生效日期：2026 年 7 月 18 日\n\n本条款适用于 LumaClean。你始终控制所有已选文件，并有责任在移入废纸篓前检查相关项目。\n\nLumaClean 按“可用状态”提供存储分析和文件管理建议。分类逻辑采取保守设计，但无法判断某个文件对你的个人价值。应用不会永久删除文件；macOS 废纸篓的行为和恢复可用性由操作系统及你本人控制。\n\nPro 订阅会自动续订，除非你在当前周期结束前至少 24 小时取消。付款和续订由 Apple 处理。你可以在 App Store 账户设置中管理或取消订阅。买断版在 LumaClean 持续提供且与系统兼容期间，以非订阅方式解锁 Pro。退款申请按 Apple 政策处理。\n\n不得使用 LumaClean 访问你不拥有或无权管理的文件、干扰系统安全，或违反适用法律。\n\n在法律允许的最大范围内，LumaClean 的责任以你过去 12 个月内为应用支付的金额为限。依法不可放弃的消费者权利不受影响。\n\n法律问题请联系 legal@lumaclean.app。"),
-        .supportContent: Entry(english: "LumaClean Support\n\nBefore contacting support, note the macOS version, LumaClean version, selected folder type, and the exact message shown. Never send private files or full file paths unless you have removed personal information.\n\nCommon questions\n\nWhy does LumaClean ask me to choose a folder?\nThe Mac App Store sandbox allows LumaClean to access only folders you select through the standard macOS picker.\n\nDoes LumaClean permanently delete files?\nNo. Cleanup uses the system Trash. Open Trash in Finder to restore an item.\n\nWhy are some files protected?\nDuplicate groups always keep one copy, and you can add any item to the protected list.\n\nHow do I restore Pro?\nOpen Settings and choose Restore Purchases while signed into the App Store account used for purchase.\n\nEmail support@lumaclean.app or visit https://lumaclean.app/support. Typical response target: two business days.", simplifiedChinese: "LumaClean 支持\n\n联系支持前，请记录 macOS 版本、LumaClean 版本、所选文件夹类型及屏幕上的完整提示。请勿发送私人文件或未经脱敏的完整文件路径。\n\n常见问题\n\n为什么需要选择文件夹？\nMac App Store 沙盒只允许 LumaClean 访问你通过 macOS 标准选择器选取的文件夹。\n\nLumaClean 会永久删除文件吗？\n不会。清理使用系统废纸篓，你可以在访达的废纸篓中恢复项目。\n\n为什么有些文件被保护？\n每组重复文件始终保留一份，你也可以手动将任何项目加入保护列表。\n\n如何恢复 Pro？\n使用购买时的 App Store 账户登录，然后在设置中选择“恢复购买”。\n\n请发送邮件至 support@lumaclean.app，或访问 https://lumaclean.app/support。目标响应时间为两个工作日。"),
+        .supportContent: Entry(english: "LumaClean Support\n\nBefore contacting support, note the macOS version, LumaClean version, Home and Applications access status, and the exact message shown. Never send private files or full file paths unless you have removed personal information.\n\nCommon questions\n\nWhy does LumaClean ask for system scan access?\nThe Mac App Store sandbox requires you to grant Home and Applications once through the standard macOS picker. LumaClean stores security-scoped bookmarks locally so future scans can start without another folder choice.\n\nDoes LumaClean permanently delete files?\nNo. Cleanup uses the system Trash. Open Trash in Finder to restore an item.\n\nWhy are some files protected?\nDuplicate groups always keep one copy, and you can add any item to the protected list.\n\nHow do I restore Pro?\nOpen Settings and choose Restore Purchases while signed into the App Store account used for purchase.\n\nEmail support@lumaclean.app or visit https://lumaclean.app/support. Typical response target: two business days.", simplifiedChinese: "LumaClean 支持\n\n联系支持前，请记录 macOS 版本、LumaClean 版本、个人文件夹和应用程序文件夹的授权状态，以及屏幕上的完整提示。请勿发送私人文件或未经脱敏的完整文件路径。\n\n常见问题\n\n为什么需要系统扫描访问权限？\nMac App Store 沙盒要求你通过 macOS 标准选择器一次性授权个人文件夹和应用程序文件夹。LumaClean 会在本机保存安全范围书签，之后扫描无需再次选择文件夹。\n\nLumaClean 会永久删除文件吗？\n不会。清理使用系统废纸篓，你可以在访达的废纸篓中恢复项目。\n\n为什么有些文件被保护？\n每组重复文件始终保留一份，你也可以手动将任何项目加入保护列表。\n\n如何恢复 Pro？\n使用购买时的 App Store 账户登录，然后在设置中选择“恢复购买”。\n\n请发送邮件至 support@lumaclean.app，或访问 https://lumaclean.app/support。目标响应时间为两个工作日。"),
         .currentUserFolder: Entry(english: "Current User Folder", simplifiedChinese: "当前用户文件夹"),
         .duplicateFilesCategory: Entry(english: "Duplicate Files", simplifiedChinese: "重复文件"),
         .largeFilesCategory: Entry(english: "Large Files", simplifiedChinese: "大文件"),
         .oldFilesCategory: Entry(english: "Old Files", simplifiedChinese: "旧文件"),
         .olderThanOneMonth: Entry(english: "Over 1 Month Ago", simplifiedChinese: "一月前"),
         .olderThanOneYear: Entry(english: "Over 1 Year Ago", simplifiedChinese: "一年前"),
-        .fileOrganizerDescription: Entry(english: "Organize duplicate files, large files, and old files to reclaim space.", simplifiedChinese: "清理重复文件、大文件与久未使用的旧文件，轻松回收硬盘空间。"),
+        .fileOrganizerDescription: Entry(english: "Review duplicates, similar images, large files, and old files to reclaim space.", simplifiedChinese: "检查重复文件、相似图片、大文件与久未使用的旧文件，轻松回收硬盘空间。"),
         .reScan: Entry(english: "Re-scan", simplifiedChinese: "重新扫描"),
         .selectFolderToAnalyze: Entry(english: "Select Folder to Analyze", simplifiedChinese: "选择要分析的文件夹"),
         .allSizes: Entry(english: "All Sizes", simplifiedChinese: "全部大小"),
@@ -907,6 +1049,110 @@ enum AppText {
         .over500Mb: Entry(english: "> 500 MB", simplifiedChinese: "> 500 MB"),
         .allTimeRanges: Entry(english: "All Time Ranges", simplifiedChinese: "全部时间"),
         .keepOneCopyProtected: Entry(english: "One copy in each duplicate group is protected automatically.", simplifiedChinese: "每组重复文件已自动保护一份，防止误删。"),
+        .unusedLanguageFiles: Entry(english: "Unused Language Files", simplifiedChinese: "未使用的多语言包"),
+        .unusedApplications: Entry(english: "Unused Apps", simplifiedChinese: "不常用应用"),
+        .malwareSignals: Entry(english: "Malware & Suspicious Signals", simplifiedChinese: "恶意软件与可疑可执行信号"),
+        .appUpdater: Entry(english: "Software Updater", simplifiedChinese: "软件更新"),
+        .outdatedApps: Entry(english: "Outdated Applications", simplifiedChinese: "待更新的应用"),
+        .allAppsUpToDate: Entry(english: "All applications are up to date", simplifiedChinese: "所有应用均为最新版本"),
+        .checkForUpdates: Entry(english: "Check for Updates", simplifiedChinese: "检查更新"),
+        .scanCompletedInValueSeconds: Entry(english: "Scan completed in %.1f seconds", simplifiedChinese: "扫描用时 %.1f 秒"),
+        .updateInformationUnavailable: Entry(english: "Update information unavailable", simplifiedChinese: "暂无可用更新信息"),
+        .macAppStoreUpdateInformationIsUnavailableForThisApplication: Entry(english: "Mac App Store update information is unavailable for this application.", simplifiedChinese: "此应用暂无可用的 Mac App Store 更新信息。"),
+        .quickLookPlugins: Entry(english: "QuickLook Plugins", simplifiedChinese: "QuickLook 预览插件"),
+        .preferencePanes: Entry(english: "Preference Panes", simplifiedChinese: "系统偏好设置面板"),
+        .internetPlugins: Entry(english: "Internet Plug-Ins", simplifiedChinese: "网络与浏览器插件"),
+        .inputMethods: Entry(english: "Input Methods", simplifiedChinese: "输入法扩展"),
+        .audioPlugins: Entry(english: "Audio Plug-Ins", simplifiedChinese: "音频插件"),
+        .menuBarCompanion: Entry(english: "Menu Bar Companion", simplifiedChinese: "菜单栏常驻助手"),
+        .showMenuBarCompanionInTopMenuBar: Entry(english: "Show Menu Bar Companion", simplifiedChinese: "显示顶部菜单栏助手"),
+        .realTimeMonitoringOfCpuMemoryDiskBatteryAndNetworkSpeed: Entry(english: "Real-time monitoring of CPU, RAM, disk space, battery health, and network speed.", simplifiedChinese: "在 macOS 顶部菜单栏实时监控 CPU、内存、磁盘空间、电池健康与网络网速。"),
+        .cpuUsage: Entry(english: "CPU Usage", simplifiedChinese: "CPU 占用"),
+        .ramUsage: Entry(english: "RAM Usage", simplifiedChinese: "内存占用"),
+        .networkSpeed: Entry(english: "Network Speed", simplifiedChinese: "网络网速"),
+        .batteryHealth: Entry(english: "Battery Health", simplifiedChinese: "电池健康"),
+        .batteryLevel: Entry(english: "Battery Level", simplifiedChinese: "电池电量"),
+        .batteryPower: Entry(english: "Battery Power", simplifiedChinese: "使用电池"),
+        .batteryStatus: Entry(english: "Battery", simplifiedChinese: "电池状态"),
+        .freeRamNow: Entry(english: "Free RAM", simplifiedChinese: "释放内存"),
+        .flushDnsCache: Entry(english: "Flush DNS Cache", simplifiedChinese: "刷新 DNS 缓存"),
+        .purgeRamMemory: Entry(english: "Purge Inactive RAM", simplifiedChinese: "释放被占用的空闲内存"),
+        .reindexSpotlight: Entry(english: "Reindex Spotlight Search", simplifiedChinese: "重新构建 Spotlight 索引"),
+        .rebuildLaunchServices: Entry(english: "Rebuild LaunchServices", simplifiedChinese: "重建 LaunchServices 关联数据库"),
+        .runSelectedMaintenance: Entry(english: "Run Selected Maintenance", simplifiedChinese: "运行所选维护任务"),
+        .maintenanceTasksCompleted: Entry(english: "Maintenance tasks completed", simplifiedChinese: "系统维护任务完成"),
+        .maintenanceRequiresAPrivilegedHelperAndIsUnavailableInThisAppStoreBuild: Entry(english: "These maintenance operations require a privileged helper and are unavailable in this Mac App Store build.", simplifiedChinese: "这些维护操作需要特权辅助程序，无法在当前 Mac App Store 沙盒版本中执行。"),
+        .extensions: Entry(english: "Extensions & Plugins", simplifiedChinese: "扩展与插件管理"),
+        .moveThisExtensionToTrash: Entry(english: "Move this extension to Trash?", simplifiedChinese: "将此扩展移到废纸篓？"),
+        .manageSystemExtensionsAndPlugins: Entry(english: "Review and remove QuickLook plugins, Preference Panes, and input extensions.", simplifiedChinese: "审查并管理 QuickLook 预览插件、系统设置面板及输入法扩展。"),
+        .softwareUpdater: Entry(english: "Software Updater", simplifiedChinese: "软件更新提醒"),
+        .scanForOutdatedApplications: Entry(english: "Review installed applications and version updates.", simplifiedChinese: "扫描已安装应用程序版本并进行升级提醒。"),
+        .unusedLanguagesInApplications: Entry(english: "Non-primary localization packages inside app resources", simplifiedChinese: "应用包内部非主语言的本地化包"),
+        .suspiciousLaunchSignals: Entry(english: "Launch items pointing to temporary or non-standard paths", simplifiedChinese: "指向临时目录或未签名可疑路径的引导项"),
+        .appUpdaterDescription: Entry(english: "Keep installed applications updated for performance and security.", simplifiedChinese: "及时更新已安装应用以提升性能与安全性。"),
+        .extensionManagerDescription: Entry(english: "Manage QuickLook plugins, Preference Panes, and system integrations.", simplifiedChinese: "统一管理 QuickLook 插件、系统偏好设置面板及扩展。"),
+        .noItemsFound: Entry(english: "No items found", simplifiedChinese: "未找到任何相关项目"),
+        .upToDate: Entry(english: "Up to date", simplifiedChinese: "已是最新版本"),
+        .cpuLoad: Entry(english: "CPU Load", simplifiedChinese: "CPU 负载"),
+        .memoryDetails: Entry(english: "Memory Breakdown", simplifiedChinese: "内存使用明细"),
+        .topProcesses: Entry(english: "Top Processes", simplifiedChinese: "高占用进程"),
+        .systemUsage: Entry(english: "System", simplifiedChinese: "系统"),
+        .userUsage: Entry(english: "User", simplifiedChinese: "用户"),
+        .idleUsage: Entry(english: "Idle", simplifiedChinese: "空闲"),
+        .appMemory: Entry(english: "App Memory", simplifiedChinese: "App 内存"),
+        .wiredMemory: Entry(english: "Wired Memory", simplifiedChinese: "联动内存"),
+        .compressedMemory: Entry(english: "Compressed", simplifiedChinese: "被压缩"),
+        .compactKilobytesValue: Entry(english: "%.0fK", simplifiedChinese: "%.0fK"),
+        .compactMegabytesValue: Entry(english: "%.1fM", simplifiedChinese: "%.1fM"),
+        .decimalPercentValue: Entry(english: "%.1f%%", simplifiedChinese: "%.1f%%"),
+        .swapUsed: Entry(english: "Swap Used", simplifiedChinese: "交换区"),
+        .diskReadWrite: Entry(english: "Disk Speed", simplifiedChinese: "磁盘读写"),
+        .diskReadWriteValue: Entry(english: "Read %@/s · Write %@/s", simplifiedChinese: "读取 %@/s · 写入 %@/s"),
+        .downloadSpeed: Entry(english: "↓ Download", simplifiedChinese: "↓ 下载"),
+        .kilobytesPerSecondValue: Entry(english: "%.0f KB/s", simplifiedChinese: "%.0f KB/s"),
+        .localAddress: Entry(english: "Local Address", simplifiedChinese: "本机地址"),
+        .megabytesPerSecondValue: Entry(english: "%.1f MB/s", simplifiedChinese: "%.1f MB/s"),
+        .menuBarCpuValue: Entry(english: "CPU %.0f%%", simplifiedChinese: "CPU %.0f%%"),
+        .menuBarDiskValue: Entry(english: "SSD %.0f%%", simplifiedChinese: "SSD %.0f%%"),
+        .menuBarNetworkValue: Entry(english: "↓%@  ↑%@", simplifiedChinese: "↓%@  ↑%@"),
+        .menuBarRamValue: Entry(english: "RAM %.0f%%", simplifiedChinese: "RAM %.0f%%"),
+        .networkTraffic: Entry(english: "Network Speed", simplifiedChinese: "网络速率"),
+        .networkInterface: Entry(english: "Network Interface", simplifiedChinese: "网络接口"),
+        .notAvailable: Entry(english: "N/A", simplifiedChinese: "不可用"),
+        .powerSource: Entry(english: "Power Source", simplifiedChinese: "供电来源"),
+        .processCpuValue: Entry(english: "%.1f%% CPU", simplifiedChinese: "%.1f%% CPU"),
+        .speedPerSecondValue: Entry(english: "%@/s", simplifiedChinese: "%@/秒"),
+        .charging: Entry(english: "Charging", simplifiedChinese: "正在充电"),
+        .uploadSpeed: Entry(english: "↑ Upload", simplifiedChinese: "↑ 上传"),
+        .wholePercentValue: Entry(english: "%.0f%%", simplifiedChinese: "%.0f%%"),
+        .scanThisModule: Entry(english: "Scan This Category", simplifiedChinese: "扫描当前分类"),
+        .startSpaceMapScan: Entry(english: "Start Space Map Scan", simplifiedChinese: "开始空间地图扫描"),
+        .spaceMapNotScannedYet: Entry(english: "Click 'Start Space Map Scan' to analyze folder storage", simplifiedChinese: "点击“开始空间地图扫描”以分析文件夹磁盘空间"),
+        .newVersionAvailable: Entry(english: "New Version Available", simplifiedChinese: "有新版本可用"),
+        .update: Entry(english: "Update", simplifiedChinese: "更新"),
+        .appExtensions: Entry(english: "App Extensions & PlugIns", simplifiedChinese: "应用扩展与插件"),
+        .showCpuInMenuBar: Entry(english: "Show CPU Usage (CPU 32%)", simplifiedChinese: "在菜单栏显示 CPU 使用率 (CPU 32%)"),
+        .showRamInMenuBar: Entry(english: "Show Memory Usage (RAM 81%)", simplifiedChinese: "在菜单栏显示 内存使用率 (RAM 81%)"),
+        .showDiskInMenuBar: Entry(english: "Show SSD Storage (SSD 69%)", simplifiedChinese: "在菜单栏显示 磁盘占用率 (SSD 69%)"),
+        .showNetInMenuBar: Entry(english: "Show Realtime Speed (↓1K ↑0K)", simplifiedChinese: "在菜单栏显示 实时网速 (↓1K ↑0K)"),
+        .systemJunk: Entry(english: "System Junk", simplifiedChinese: "系统垃圾"),
+        .userCacheFiles: Entry(english: "User Cache Files", simplifiedChinese: "用户缓存文件"),
+        .userLogFiles: Entry(english: "User Log Files", simplifiedChinese: "用户日志文件"),
+        .selectSmart: Entry(english: "Select: Smart", simplifiedChinese: "选择: 智能"),
+        .startScan: Entry(english: "Start Scan", simplifiedChinese: "开始扫描"),
+        .selectAll: Entry(english: "Select All", simplifiedChinese: "全选"),
+        .deselectAll: Entry(english: "Deselect All", simplifiedChinese: "取消全选"),
+        .loginItemsDescription: Entry(english: "Manage applications that start automatically when you log in. Don't let your Mac waste performance on unneeded processes.", simplifiedChinese: "管理在开机时可以自动启动的应用程序。不要让您的 Mac 将太多性能浪费在不需要的进程上。"),
+        .backgroundItemsDescription: Entry(english: "Manage processes and applications running in the background. You may not need or want certain processes running in the background.", simplifiedChinese: "管理在后台运行的进程和应用程序。您可能不需要或不希望某些进程或应用程序在后台运行。"),
+        .weChat: Entry(english: "WeChat", simplifiedChinese: "微信"),
+        .google: Entry(english: "Google", simplifiedChinese: "Google"),
+        .dingTalk: Entry(english: "DingTalk", simplifiedChinese: "钉钉"),
+        .weChatDeveloperTools: Entry(english: "WeChat Developer Tools", simplifiedChinese: "微信开发者工具"),
+        .chrome360: Entry(english: "360Chrome", simplifiedChinese: "360 极速浏览器"),
+        .microsoftEdge: Entry(english: "Microsoft Edge", simplifiedChinese: "Microsoft Edge"),
+        .safari: Entry(english: "Safari", simplifiedChinese: "Safari"),
+        .doubao: Entry(english: "Doubao", simplifiedChinese: "豆包"),
+        .figma: Entry(english: "Figma", simplifiedChinese: "Figma"),
     ]
 
     static func setLanguage(_ newLanguage: AppLanguage) {
@@ -950,4 +1196,3 @@ enum AppText {
         return !entry.english.isEmpty && !entry.simplifiedChinese.isEmpty
     }
 }
-

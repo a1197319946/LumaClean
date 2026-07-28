@@ -1,4 +1,4 @@
 "CFBundleDisplayName" = "LumaClean";
-"NSDesktopFolderUsageDescription" = "LumaClean 仅扫描你主动选择的文件夹，用于找出可移入废纸篓的文件。";
-"NSDocumentsFolderUsageDescription" = "LumaClean 仅扫描你主动选择的文件夹，用于找出可移入废纸篓的文件。";
-"NSDownloadsFolderUsageDescription" = "LumaClean 仅扫描你主动选择的文件夹，用于找出可移入废纸篓的文件。";
+"NSDesktopFolderUsageDescription" = "LumaClean 会扫描你明确授权的个人文件夹，用于找出可移入废纸篓的文件。";
+"NSDocumentsFolderUsageDescription" = "LumaClean 会扫描你明确授权的个人文件夹，用于找出可移入废纸篓的文件。";
+"NSDownloadsFolderUsageDescription" = "LumaClean 会扫描你明确授权的个人文件夹，用于找出可移入废纸篓的文件。";

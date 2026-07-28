@@ -25,16 +25,11 @@ struct OverviewView: View {
     }
 
     private var pageHeader: some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 7) {
-                Text(AppText.text(.overview))
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
-                Text(AppText.text(.aPassiveViewOfStorageHealthRecentScanResultsAndCleanupActivity))
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button(AppText.text(.openSmartScan)) { openSmartScan() }
-                .buttonStyle(.borderedProminent)
+        VStack(alignment: .leading, spacing: 7) {
+            Text(AppText.text(.overview))
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+            Text(AppText.text(.aPassiveViewOfStorageHealthRecentScanResultsAndCleanupActivity))
+                .foregroundStyle(.secondary)
         }
     }
 

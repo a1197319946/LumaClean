@@ -1,0 +1,345 @@
+import AppKit
+import SwiftUI
+
+enum StartupTab: String, CaseIterable, Identifiable {
+    case loginItems
+    case backgroundItems
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .loginItems: return AppText.text(.loginItems)
+        case .backgroundItems: return AppText.text(.backgroundItems)
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .loginItems: return "person.badge.key.fill"
+        case .backgroundItems: return "gearshape.2.fill"
+        }
+    }
+
+    var category: ScanCategory {
+        switch self {
+        case .loginItems: return .loginItems
+        case .backgroundItems: return .backgroundItems
+        }
+    }
+
+    var description: String {
+        switch self {
+        case .loginItems: return AppText.text(.loginItemsDescription)
+        case .backgroundItems: return AppText.text(.backgroundItemsDescription)
+        }
+    }
+}
+
+struct StartupManagerView: View {
+    @EnvironmentObject private var scanModel: ScanViewModel
+    @EnvironmentObject private var purchases: PurchaseManager
+    @State private var activeTab: StartupTab = .loginItems
+    @State private var showConfirmation = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            headerBar
+            Divider()
+            if scanModel.phase == .scanning {
+                scanningState
+            } else if !scanModel.hasSystemScanAccess {
+                emptyPermissionState
+            } else {
+                mainContent
+            }
+            if activeTab == .backgroundItems,
+               !scanModel.items(in: .backgroundItems).isEmpty {
+                bottomActionBar
+            }
+        }
+        .background(Color.lumaCanvas)
+        .accessibilityIdentifier("startupManager")
+    }
+
+    private var headerBar: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AppText.text(.startupManager))
+                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                Text(AppText.text(.loginItemsAndBackgroundAgents))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            HStack(spacing: 12) {
+                if let duration = scanModel.moduleScanDurations[.startup],
+                   scanModel.phase != .scanning {
+                    Text(AppText.format(
+                        .scanCompletedInValueSeconds,
+                        duration
+                    ))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                }
+                Button(AppText.text(.openLoginItemSettings)) {
+                    SystemSettingsNavigator.openLoginItems()
+                }
+                .buttonStyle(.bordered)
+
+                let buttonTitleKey: AppTextKey = scanModel.items(in: .startup).isEmpty ? .startScan : .scanAgain
+                Button(AppText.text(buttonTitleKey)) {
+                    scanModel.startModuleScan(.startup)
+                }
+                .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
+            }
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 22)
+    }
+
+    private var mainContent: some View {
+        HStack(spacing: 0) {
+            // Left Column: Tab Selector (Login Items vs Background Items)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(StartupTab.allCases) { tab in
+                    let count = scanModel.items(in: tab.category).count
+                    Button {
+                        activeTab = tab
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: tab.icon)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(activeTab == tab ? Color.white : LumaStyle.cobalt)
+                                .frame(width: 24)
+                            Text(tab.title)
+                                .font(.system(size: 14, weight: activeTab == tab ? .bold : .medium))
+                                .foregroundStyle(activeTab == tab ? Color.white : Color.primary)
+                            Spacer()
+                            if count > 0 {
+                                Text("\(count)")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(activeTab == tab ? Color.white.opacity(0.25) : Color.lumaSecondarySurface)
+                                    .foregroundStyle(activeTab == tab ? Color.white : Color.secondary)
+                                    .clipShape(Capsule())
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .background(activeTab == tab ? LumaStyle.cobalt : Color.clear)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Spacer()
+            }
+            .padding(14)
+            .frame(width: 220)
+            .background(Color.lumaSidebar)
+
+            Divider()
+
+            // Right Column: Items List for Active Tab
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(activeTab.title)
+                            .font(.title2.weight(.bold))
+                        Spacer()
+                        if activeTab == .backgroundItems {
+                            let currentItems = scanModel.items(
+                                in: activeTab.category
+                            )
+                            let allSelected = !currentItems.isEmpty
+                                && currentItems.allSatisfy {
+                                    scanModel.selectedIDs.contains($0.id)
+                                }
+                            Button(allSelected
+                                ? AppText.text(.deselectAll)
+                                : AppText.text(.selectAll)
+                            ) {
+                                for item in currentItems {
+                                    if allSelected
+                                        && scanModel.selectedIDs.contains(
+                                            item.id
+                                        ) {
+                                        scanModel.toggleSelection(item)
+                                    } else if !allSelected
+                                        && !scanModel.selectedIDs.contains(
+                                            item.id
+                                        ) {
+                                        scanModel.toggleSelection(item)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.link)
+                            .disabled(currentItems.isEmpty)
+                        }
+                    }
+                    Text(activeTab.description)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .padding(.horizontal, 24)
+                .padding(.top, 20)
+
+                let tabItems = scanModel.items(in: activeTab.category)
+                if tabItems.isEmpty {
+                    ContentUnavailableView(
+                        AppText.text(.noItemsFound),
+                        systemImage: "checkmark.circle",
+                        description: Text(AppText.text(.noActionNeeded))
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List(tabItems) { item in
+                        HStack(spacing: 14) {
+                            if activeTab == .backgroundItems {
+                                Button {
+                                    scanModel.toggleSelection(item)
+                                } label: {
+                                    Image(systemName: scanModel.selectedIDs.contains(item.id) ? "checkmark.square.fill" : "square")
+                                        .font(.system(size: 17))
+                                        .foregroundStyle(scanModel.selectedIDs.contains(item.id) ? LumaStyle.cobalt : .secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            // High quality App Icon Extraction
+                            Image(nsImage: extractAppIcon(for: item.url))
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(width: 36, height: 36)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item.displayName)
+                                    .font(.system(size: 15, weight: .bold))
+                                Text(item.url.path)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
+
+                            Spacer()
+
+                            if item.size > 0 {
+                                Text(item.size.formattedBytes)
+                                    .font(.system(.caption, design: .monospaced).weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+
+                            Button {
+                                scanModel.reveal(item)
+                            } label: {
+                                Image(systemName: "chevron.right")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .listStyle(.inset)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var bottomActionBar: some View {
+        HStack {
+            let startupSelected = scanModel.selectedItems.filter { $0.category.section == .startup }
+            Text(AppText.format(.valueSelectedValue,
+                startupSelected.count,
+                startupSelected.reduce(0) { $0 + $1.size }.formattedBytes
+            ))
+            .font(.subheadline.weight(.semibold))
+
+            Spacer()
+
+            Button(AppText.text(.moveToTrash)) {
+                showConfirmation = true
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(LumaStyle.cobalt)
+            .disabled(startupSelected.isEmpty || scanModel.phase == .cleaning)
+            .confirmationDialog(
+                AppText.text(.moveSelectedSmartScanItemsToTrash),
+                isPresented: $showConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button(AppText.text(.moveToTrash), role: .destructive) {
+                    Task {
+                        await scanModel.clean(
+                            startupSelected,
+                            isPro: purchases.isPro
+                        )
+                    }
+                }
+                Button(AppText.text(.cancel), role: .cancel) {}
+            } message: {
+                Text(AppText.text(.filesStayRecoverableInTrash))
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 14)
+        .background(Color.lumaSecondarySurface)
+    }
+
+    private var scanningState: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .controlSize(.large)
+            Text(AppText.text(.loginItemsAndBackgroundAgents))
+                .font(.headline)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyPermissionState: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.badge.clock")
+                .font(.system(size: 44))
+                .foregroundStyle(LumaStyle.cobalt)
+            Text(AppText.text(.systemScanAccess))
+                .font(.title3.weight(.semibold))
+            Text(AppText.text(.systemScanAccessRequired))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 520)
+            Button(AppText.text(.grantAccess)) {
+                scanModel.grantSystemAccessWithoutScanning()
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
+    }
+
+    private func extractAppIcon(for url: URL) -> NSImage {
+        // If path is inside an .app bundle, walk up to find parent .app URL
+        var current = url
+        while current.path != "/" {
+            if current.pathExtension.lowercased() == "app" {
+                return NSWorkspace.shared.icon(forFile: current.path)
+            }
+            current = current.deletingLastPathComponent()
+        }
+
+        // Check if plist or binary has an associated installed app by name
+        let name = url.deletingPathExtension().lastPathComponent
+        let possibleAppNames = [name, name.replacingOccurrences(of: "com.", with: "").components(separatedBy: ".").last ?? name]
+        for appName in possibleAppNames {
+            let appPath = "/Applications/\(appName).app"
+            if FileManager.default.fileExists(atPath: appPath) {
+                return NSWorkspace.shared.icon(forFile: appPath)
+            }
+        }
+
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+}

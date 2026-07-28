@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Vision
 
 enum SimilarImageAnalysisService {
@@ -21,8 +22,9 @@ enum SimilarImageAnalysisService {
 
             for url in imageURLs {
                 if Task.isCancelled { return [] }
+                guard let image = thumbnail(at: url) else { continue }
                 let request = VNGenerateImageFeaturePrintRequest()
-                let handler = VNImageRequestHandler(url: url)
+                let handler = VNImageRequestHandler(cgImage: image)
                 guard (try? handler.perform([request])) != nil,
                       let feature = request.results?.first as? VNFeaturePrintObservation else {
                     continue
@@ -52,5 +54,25 @@ enum SimilarImageAnalysisService {
             }
             return groups
         }.value
+    }
+
+    private static func thumbnail(at url: URL) -> CGImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCache: false,
+            kCGImageSourceThumbnailMaxPixelSize: 512
+        ]
+        guard let source = CGImageSourceCreateWithURL(
+            url as CFURL,
+            nil
+        ) else {
+            return nil
+        }
+        return CGImageSourceCreateThumbnailAtIndex(
+            source,
+            0,
+            options as CFDictionary
+        )
     }
 }

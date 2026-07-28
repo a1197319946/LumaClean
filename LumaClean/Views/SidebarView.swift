@@ -24,6 +24,8 @@ struct SidebarView: View {
                     sidebarRow(.startup)
                     sidebarRow(.applications)
                     sidebarRow(.organizer)
+                    sidebarRow(.updater)
+                    sidebarRow(.extensions)
                 }
                 Section(AppText.text(.storage)) {
                     sidebarRow(.spaceMap)

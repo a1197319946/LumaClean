@@ -15,10 +15,12 @@ final class ScanViewModel: ObservableObject {
     @Published private(set) var scanProgress: Double = 0
     @Published private(set) var scanProgressStatus: ScanProgressStatus?
     @Published private(set) var moduleStatuses: [SmartScanModuleStatus] = SmartScanModuleStatus.initial
+    @Published private(set) var moduleScanDurations: [SmartScanModule: TimeInterval] = [:]
     @Published private(set) var items: [ScanItem] = []
     @Published private(set) var summary: ScanSummary = .empty
     @Published private(set) var selectedIDs = Set<UUID>()
     @Published private(set) var rootURL: URL?
+    @Published private(set) var systemAuthorization = SystemScanAuthorization()
     @Published private(set) var volumeTotalBytes: Int64 = 0
     @Published private(set) var volumeFreeBytes: Int64 = 0
     @Published var showUpgrade = false
@@ -56,77 +58,221 @@ final class ScanViewModel: ObservableObject {
     var selectedBytes: Int64 { selectedItems.reduce(Int64(0)) { $0 + $1.size } }
     var freeBytesRemaining: Int64 { quota.remainingBytes }
     var hasResults: Bool { phase == .complete || phase == .cleaning }
+    var hasSystemScanAccess: Bool { systemAuthorization.isComplete }
+    var authorizedRoots: [URL] { systemAuthorization.authorizedRoots }
+    var homeURL: URL? { systemAuthorization.homeURL }
+    var applicationsURL: URL? { systemAuthorization.applicationsURL }
+    var applicationScanRoots: [URL] {
+        var roots: [URL] = []
+        if let applicationsURL {
+            roots.append(applicationsURL)
+        }
+        if let homeURL {
+            let userApplications = homeURL.appending(
+                path: "Applications",
+                directoryHint: .isDirectory
+            )
+            if FileManager.default.fileExists(atPath: userApplications.path) {
+                roots.append(userApplications)
+            }
+        }
+        return roots
+    }
 
     func bootstrap() {
         let arguments = ProcessInfo.processInfo.arguments
         #if DEBUG
         if arguments.contains("--ui-test-fixture"), let url = try? UITestFixtureFactory.create() {
-            rootURL = url
-            phase = .idle
+            DispatchQueue.main.async {
+                self.systemAuthorization = SystemScanAuthorization(locations: [
+                    .home: url,
+                    .applications: url.appending(path: "Applications", directoryHint: .isDirectory)
+                ])
+                self.rootURL = url
+                self.loadPersistedScanResult()
+            }
             return
         }
         if let index = arguments.firstIndex(of: "--fixture-path"), arguments.indices.contains(index + 1) {
             let url = URL(fileURLWithPath: arguments[index + 1], isDirectory: true)
-            rootURL = url
-            phase = .idle
+            DispatchQueue.main.async {
+                self.systemAuthorization = SystemScanAuthorization(locations: [
+                    .home: url,
+                    .applications: url.appending(path: "Applications", directoryHint: .isDirectory)
+                ])
+                self.rootURL = url
+                self.loadPersistedScanResult()
+            }
             return
         }
         #endif
         do {
-            if let restored = try permissions.restore() {
-                rootURL = restored
-            } else {
-                rootURL = URL(fileURLWithPath: "/")
+            let authorization = try permissions.restoreSystemAuthorization()
+            DispatchQueue.main.async {
+                self.systemAuthorization = authorization
+                self.rootURL = authorization.homeURL
+                self.loadPersistedScanResult()
             }
-            phase = .idle
         } catch {
-            rootURL = URL(fileURLWithPath: "/")
-            phase = .idle
+            DispatchQueue.main.async {
+                self.systemAuthorization = SystemScanAuthorization()
+                self.rootURL = nil
+                self.loadPersistedScanResult()
+            }
         }
     }
 
     func resetToFullDisk() {
         permissions.clear()
-        rootURL = URL(fileURLWithPath: "/")
+        systemAuthorization = SystemScanAuthorization()
+        rootURL = nil
+        items = []
+        selectedIDs = []
+        summary = .empty
+        phase = .idle
     }
 
     func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.title = AppText.text(.chooseAFolderToScan)
-        panel.message = AppText.text(.lumacleanOnlyReceivesAccessToTheFolderYouSelect)
-        panel.prompt = AppText.text(.useThisFolder)
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.canCreateDirectories = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        do {
-            try permissions.save(url: url)
-            rootURL = url
-            startScan()
-        } catch {
-            phase = .failed(error.localizedDescription)
+        authorizeSystemScanAndStart()
+    }
+
+    func authorizeSystemScanAndStart() {
+        guard authorizeMissingSystemLocations() else { return }
+        startScan()
+    }
+
+    func reauthorizeSystemScan() {
+        cancelScan()
+        permissions.clear()
+        systemAuthorization = SystemScanAuthorization()
+        rootURL = nil
+        authorizeSystemScanAndStart()
+    }
+
+    @discardableResult
+    private func authorizeMissingSystemLocations() -> Bool {
+        var locations = systemAuthorization.locations
+        for location in SystemScanLocation.allCases where locations[location] == nil {
+            let expectedURL = permissions.expectedURL(for: location)
+            let panel = NSOpenPanel()
+            panel.title = location == .home
+                ? AppText.text(.grantHomeFolderAccess)
+                : AppText.text(.grantApplicationsFolderAccess)
+            panel.message = location == .home
+                ? AppText.text(.grantHomeFolderAccessDescription)
+                : AppText.text(.grantApplicationsFolderAccessDescription)
+            panel.prompt = AppText.text(.grantAccess)
+            panel.directoryURL = expectedURL.deletingLastPathComponent()
+            panel.nameFieldStringValue = expectedURL.lastPathComponent
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.allowsMultipleSelection = false
+            panel.canCreateDirectories = false
+            guard panel.runModal() == .OK, let url = panel.url else { return false }
+            do {
+                try permissions.save(url: url, for: location)
+                locations[location] = url
+                systemAuthorization = SystemScanAuthorization(locations: locations)
+                rootURL = systemAuthorization.homeURL
+            } catch {
+                phase = .failed(error.localizedDescription)
+                return false
+            }
+        }
+
+        systemAuthorization = SystemScanAuthorization(locations: locations)
+        rootURL = systemAuthorization.homeURL
+        return systemAuthorization.isComplete
+    }
+
+    func grantSystemAccessWithoutScanning() {
+        _ = authorizeMissingSystemLocations()
+    }
+
+    func startModuleScan(_ module: SmartScanModule) {
+        guard hasSystemScanAccess, rootURL != nil else {
+            authorizeSystemScanAndStart()
+            return
+        }
+        let scanRoots = authorizedRoots
+        let knownDynamicItems = items.filter {
+            $0.category == .chatCaches
+                || $0.category == .browserCache
+                || $0.category == .browserExtensions
+        }
+        let knownDynamicTargets = knownDynamicItems.map(\.url)
+        scanTask?.cancel()
+        phase = .scanning
+        moduleScanDurations[module] = nil
+        let startedAt = Date()
+        let scopedRoots = startAccessingSecurityScopes(scanRoots)
+        scanTask = Task { [weak self] in
+            guard let self else { return }
+            defer { Self.stopAccessingSecurityScopes(scopedRoots) }
+            do {
+                let moduleItems = try await scanner.scanSingleModule(
+                    module,
+                    roots: scanRoots,
+                    knownDynamicTargets: knownDynamicTargets,
+                    knownDynamicItems: knownDynamicItems,
+                    progress: { [weak self] status in
+                        await self?.receiveScanProgress(status)
+                    },
+                    moduleProgress: { [weak self] event in
+                        await self?.receiveSingleModuleEvent(event)
+                    }
+                )
+                guard !Task.isCancelled else { return }
+                var updatedItems = self.items.filter {
+                    $0.category.section != module.section
+                }
+                updatedItems.append(contentsOf: moduleItems)
+                updatedItems.sort { $0.size > $1.size }
+                self.items = updatedItems
+                self.refreshModuleSummaries()
+                self.selectedIDs.formUnion(moduleItems.filter { $0.safety == .safe }.map(\.id))
+                self.savePersistedScanResult()
+                self.moduleScanDurations[module] = Date().timeIntervalSince(startedAt)
+                self.phase = .complete
+            } catch is CancellationError {
+                self.phase = .idle
+            } catch {
+                self.phase = .failed(error.localizedDescription)
+            }
         }
     }
 
     func startScan() {
-        guard let rootURL else { chooseFolder(); return }
+        guard hasSystemScanAccess, let rootURL else {
+            authorizeSystemScanAndStart()
+            return
+        }
+        let scanRoots = authorizedRoots
+        let knownDynamicItems = items.filter {
+            $0.category == .chatCaches
+                || $0.category == .browserCache
+                || $0.category == .browserExtensions
+        }
+        let knownDynamicTargets = knownDynamicItems.map(\.url)
         scanTask?.cancel()
         phase = .scanning
         scanProgress = 0
         scanProgressStatus = nil
         moduleStatuses = SmartScanModuleStatus.initial
+        moduleScanDurations = [:]
         items = []
         selectedIDs = []
         summary = .empty
         cleanupOutcome = nil
-        let didStart = rootURL.startAccessingSecurityScopedResource()
+        let scopedRoots = startAccessingSecurityScopes(scanRoots)
         scanTask = Task { [weak self] in
             guard let self else { return }
-            defer { if didStart { rootURL.stopAccessingSecurityScopedResource() } }
+            defer { Self.stopAccessingSecurityScopes(scopedRoots) }
             do {
                 let output = try await scanner.scan(
-                    root: rootURL,
+                    roots: scanRoots,
+                    knownDynamicTargets: knownDynamicTargets,
+                    knownDynamicItems: knownDynamicItems,
                     progress: { [weak self] status in
                         await self?.receiveScanProgress(status)
                     },
@@ -144,6 +290,7 @@ final class ScanViewModel: ObservableObject {
                 scanProgress = 1
                 scanProgressStatus = nil
                 phase = .complete
+                savePersistedScanResult()
                 history.addScan(ScanActivityRecord(
                     date: output.summary.finishedAt,
                     filesScanned: output.summary.filesScanned,
@@ -165,6 +312,61 @@ final class ScanViewModel: ObservableObject {
                 phase = .failed(error.localizedDescription)
             }
         }
+    }
+
+    private var snapshotURL: URL {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("LumaClean", isDirectory: true)
+        try? FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+        return appSupport.appendingPathComponent("last_scan.json")
+    }
+
+    private struct ScanSnapshot: Codable {
+        let authorizedRootPaths: [String]
+        let summary: ScanSummary
+        let items: [ScanItem]
+    }
+
+    private func savePersistedScanResult() {
+        guard !ProcessInfo.processInfo.arguments.contains("--ui-test-fixture"),
+              hasSystemScanAccess else { return }
+        let snapshot = ScanSnapshot(
+            authorizedRootPaths: authorizedRoots
+                .map { $0.standardizedFileURL.path }
+                .sorted(),
+            summary: summary,
+            items: items
+        )
+        if let data = try? JSONEncoder().encode(snapshot) {
+            try? data.write(to: snapshotURL)
+        }
+    }
+
+    private func loadPersistedScanResult() {
+        guard !ProcessInfo.processInfo.arguments.contains("--ui-test-fixture"),
+              hasSystemScanAccess,
+              let rootURL else {
+            self.phase = .idle
+            return
+        }
+        let rootPaths = authorizedRoots.map { $0.standardizedFileURL.path }.sorted()
+        guard let data = try? Data(contentsOf: snapshotURL),
+              let snapshot = try? JSONDecoder().decode(ScanSnapshot.self, from: data),
+              snapshot.authorizedRootPaths == rootPaths,
+              snapshot.items.allSatisfy({ item in
+                  authorizedRoots.contains { root in
+                      CleanupPathPolicy.isSameOrDescendant(item.url, of: root)
+                  }
+              }),
+              !snapshot.items.isEmpty else {
+            self.phase = .idle
+            return
+        }
+        self.items = snapshot.items
+        self.summary = snapshot.summary
+        self.phase = .complete
+        refreshModuleSummaries()
+        updateVolumeStats(for: rootURL)
     }
 
     func cancelScan() {
@@ -220,6 +422,20 @@ final class ScanViewModel: ObservableObject {
         selectedIDs.subtract(items(in: category).map(\.id))
     }
 
+    func select(_ requestedItems: [ScanItem]) {
+        let validIDs = Set(items.map(\.id))
+        for item in requestedItems
+            where validIDs.contains(item.id)
+                && item.safety != .protected
+                && !settings.isProtected(item.url) {
+            selectedIDs.insert(item.id)
+        }
+    }
+
+    func deselect(_ requestedItems: [ScanItem]) {
+        selectedIDs.subtract(requestedItems.map(\.id))
+    }
+
     func toggleProtection(_ item: ScanItem) {
         settings.toggleProtection(for: item.url)
         selectedIDs.remove(item.id)
@@ -234,21 +450,35 @@ final class ScanViewModel: ObservableObject {
     }
 
     func cleanSelected(isPro: Bool) async {
+        await clean(selectedItems, isPro: isPro)
+    }
+
+    func clean(_ requestedItems: [ScanItem], isPro: Bool) async {
         guard phase != .cleaning else { return }
-        let selection = selectedItems
+        let requestedIDs = Set(requestedItems.map(\.id))
+        let selection = items.filter {
+            requestedIDs.contains($0.id)
+                && selectedIDs.contains($0.id)
+                && $0.safety != .protected
+                && !settings.isProtected($0.url)
+        }
         guard !selection.isEmpty else { return }
-        if !isPro && selectedBytes > quota.remainingBytes {
+        let selectionBytes = selection.reduce(Int64(0)) {
+            $0 + $1.size
+        }
+        if !isPro && selectionBytes > quota.remainingBytes {
             showUpgrade = true
             return
         }
         phase = .cleaning
         cleanupOutcome = nil
         let progressVisibleUntil = Date().addingTimeInterval(0.7)
-        let didStart = rootURL?.startAccessingSecurityScopedResource() ?? false
-        defer { if didStart { rootURL?.stopAccessingSecurityScopedResource() } }
+        let roots = authorizedRoots
+        let scopedRoots = startAccessingSecurityScopes(roots)
+        defer { Self.stopAccessingSecurityScopes(scopedRoots) }
         let outcome = await cleaner.moveToTrash(
             items: selection,
-            authorizedRoots: rootURL.map { [$0] },
+            authorizedRoots: roots,
             protectedRuntimeRoots: [Bundle.main.bundleURL]
         ) { [weak self] event in
             await self?.receiveCleanupEvent(event)
@@ -259,8 +489,11 @@ final class ScanViewModel: ObservableObject {
             history.add(CleanupRecord(bytesReclaimed: outcome.reclaimedBytes, itemCount: outcome.removedURLs.count))
         }
         let removed = Set(outcome.removedURLs.map { $0.standardizedFileURL.path })
+        let removedIDs = Set(items.filter {
+            removed.contains($0.url.standardizedFileURL.path)
+        }.map(\.id))
         items.removeAll { removed.contains($0.url.standardizedFileURL.path) }
-        selectedIDs.removeAll()
+        selectedIDs.subtract(removedIDs)
         refreshModuleSummaries()
         summary.safeBytes = items.filter { $0.safety == .safe }.reduce(0) { $0 + $1.size }
         summary.reviewBytes = items.filter { $0.safety == .review }.reduce(0) { $0 + $1.size }
@@ -269,13 +502,16 @@ final class ScanViewModel: ObservableObject {
             try? await Task.sleep(nanoseconds: UInt64(remainingDisplayTime * 1_000_000_000))
         }
         cleanupProgress = nil
-        updateVolumeStats(for: rootURL ?? URL(fileURLWithPath: "/"))
+        if let rootURL {
+            updateVolumeStats(for: rootURL)
+        }
         phase = .complete
     }
 
     func forgetFolder() {
         cancelScan()
         permissions.clear()
+        systemAuthorization = SystemScanAuthorization()
         rootURL = nil
         items = []
         selectedIDs = []
@@ -284,6 +520,20 @@ final class ScanViewModel: ObservableObject {
         volumeTotalBytes = 0
         volumeFreeBytes = 0
         cleanupProgress = nil
+    }
+
+    func forgetSystemAccess() {
+        forgetFolder()
+    }
+
+    private func startAccessingSecurityScopes(_ roots: [URL]) -> [URL] {
+        roots.filter { $0.startAccessingSecurityScopedResource() }
+    }
+
+    private static func stopAccessingSecurityScopes(_ roots: [URL]) {
+        for root in roots {
+            root.stopAccessingSecurityScopedResource()
+        }
     }
 
     private func receiveCleanupEvent(_ event: CleanupServiceEvent) {
@@ -352,9 +602,16 @@ final class ScanViewModel: ObservableObject {
 
         case .completed(let module, let moduleItems):
             guard let index = moduleStatuses.firstIndex(where: { $0.module == module }) else { return }
-            let existingPaths = Set(items.map { $0.url.standardizedFileURL.path })
+            let existingKeys = Set(items.map {
+                $0.category.rawValue
+                    + "\u{0}"
+                    + $0.url.standardizedFileURL.path
+            })
             items.append(contentsOf: moduleItems.filter {
-                !existingPaths.contains($0.url.standardizedFileURL.path)
+                let key = $0.category.rawValue
+                    + "\u{0}"
+                    + $0.url.standardizedFileURL.path
+                return !existingKeys.contains(key)
             })
             items.sort { $0.size > $1.size }
             moduleStatuses[index].itemCount = moduleItems.count
@@ -367,6 +624,35 @@ final class ScanViewModel: ObservableObject {
             selectedIDs.formUnion(moduleItems.filter {
                 $0.safety == .safe && !settings.isProtected($0.url)
             }.map(\.id))
+
+        case .failed(let module, let message):
+            guard let index = moduleStatuses.firstIndex(where: { $0.module == module }) else { return }
+            moduleStatuses[index].phase = .failed(message)
+        }
+    }
+
+    private func receiveSingleModuleEvent(_ event: SmartScanModuleEvent) {
+        switch event {
+        case .started(let module, let fileName, let containerPath):
+            guard let index = moduleStatuses.firstIndex(where: { $0.module == module }) else { return }
+            moduleStatuses[index].phase = .scanning
+            moduleStatuses[index].currentFileName = fileName
+            moduleStatuses[index].currentContainerPath = containerPath
+
+        case .progressed(let module, let fileName, let containerPath):
+            guard let index = moduleStatuses.firstIndex(where: { $0.module == module }) else { return }
+            moduleStatuses[index].currentFileName = fileName
+            moduleStatuses[index].currentContainerPath = containerPath
+
+        case .completed(let module, let moduleItems):
+            guard let index = moduleStatuses.firstIndex(where: { $0.module == module }) else { return }
+            moduleStatuses[index].itemCount = moduleItems.count
+            moduleStatuses[index].bytes = moduleItems.reduce(0) { $0 + $1.size }
+            moduleStatuses[index].phase = moduleItems.contains(where: { $0.safety != .safe })
+                ? .needsReview
+                : .complete
+            moduleStatuses[index].currentFileName = ""
+            moduleStatuses[index].currentContainerPath = ""
 
         case .failed(let module, let message):
             guard let index = moduleStatuses.firstIndex(where: { $0.module == module }) else { return }

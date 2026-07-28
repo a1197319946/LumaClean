@@ -10,7 +10,7 @@ A release is not complete because it compiles. It must pass automated unit and U
 2. Scanner safety: a personal `.log` outside an explicit cache/log/temp directory is not marked safe.
 3. Scanner progress and cancellation.
 4. Cleanup: selected files move to system Trash; protected files remain.
-5. Persistence: system/light/dark appearance, folder bookmark, protected list, quota, and history totals.
+5. Persistence: system/light/dark appearance, independent Home/Applications bookmarks, partial permission recovery, protected list, quota, and history totals.
 6. StoreKit: local product file contains all shipping IDs; Xcode IDE StoreKit test loads products, buys lifetime, and restores entitlement.
 7. UI: fixture scan, navigation to every destination, system/light/dark switching, confirmation dialog, cleanup, success result, and history.
 
@@ -19,7 +19,7 @@ A release is not complete because it compiles. It must pass automated unit and U
 | Area | Scenarios | Expected result |
 | --- | --- | --- |
 | Launch | Fresh install; relaunch | Window opens without crash; previous appearance and folder permission restore |
-| Permission | Cancel picker; choose folder; forget access; stale bookmark | No scan without permission; understandable recovery path |
+| Permission | Cancel either picker; grant Home and Applications; relaunch; forget access; stale bookmark | Partial grants remain visible; both grants restore; no repeated picker during ordinary scans |
 | Scan | Cache, personal log, 100 MB sparse file, old file, duplicate pair, `.app` bundle | Counts and categories match fixture; only cache is preselected |
 | Duplicate safety | Two and three identical files | One newest copy is protected in every group |
 | Cleanup | Confirm; cancel; move selected file; missing file; protected file | No action on cancel; system Trash used; failures reported; protected file remains |
@@ -35,13 +35,36 @@ A release is not complete because it compiles. It must pass automated unit and U
 
 On Xcode 26.5, `SKTestSession` invoked through command-line `xcodebuild test` can fail with `SKInternalErrorDomain Code=3` because the CLI does not synchronize the local StoreKit configuration with `storekitd`. Run the transaction test from the Xcode IDE (`Product > Test`) or validate through a sandbox account on the physical Mac. Static configuration tests remain part of CLI CI.
 
-## Current execution status — July 18, 2026
+## Current execution status — July 27, 2026
 
-- Core deterministic suite: 12 passed on a physical M1 Mac; evidence `TestEvidence/CoreTestsFinal.xcresult`.
+- Core deterministic suite: 35 executed, 35 passed, 0 failed. The complete XCTest bundle reported
+  37 executed, 36 passed, one opt-in real-Home benchmark skipped, and 0 failed. StoreKit emitted
+  `SKInternalErrorDomain Code=3`, so live transaction behavior remains a separate
+  environment-dependent gate even though its static configuration assertions passed.
+- Performance fixtures on the physical M1 Mac: cleanup 600 files in 0.113 seconds; full five-module
+  scan in 0.195 seconds; space map 800 files in 0.128 seconds.
 - Full manual local-file flow: passed; evidence `docs/PHYSICAL_MAC_TEST_RESULTS.md`.
-- XCTest UI suite: source is complete, but the runner is blocked by macOS automation authorization (`Timed out while enabling automation mode`). Enable Xcode/Terminal in the appropriate Developer Tools/Accessibility settings only with the Mac owner's approval, then rerun both UI tests.
+- XCTest UI suite: navigation coverage includes software updater and extension manager; retain
+  `app.windows.firstMatch` as the launch readiness assertion because a
+  SwiftUI `NavigationSplitView` container identifier is not exposed as a window accessibility node.
+  Smart Scan asserts both the engine-reported fixture duration and the end-to-end result UI remain
+  under 8 seconds; the test gives the app a short no-polling window so repeated accessibility-tree
+  snapshots do not become the dominant workload. The fixture uses an isolated UserDefaults suite.
+  The July 27 signed rerun stopped before tests because macOS timed out while enabling automation
+  mode; earlier focused reruns also remained at `waiting for workers to materialize`. Record either
+  environment failure separately from an application test failure.
 - StoreKit transaction suite: local configuration identifiers pass; live transaction coverage remains pending a working Xcode StoreKit daemon or App Store sandbox products/account.
-- Release archive signature/resources/entitlements: passed for `Archives/LumaClean-1.0.0-release-candidate-v2.xcarchive`.
+- Current Release configuration: universal arm64/x86_64 build, strict signature check, privacy
+  manifest, asset catalog, English/Simplified Chinese resources, and expected sandbox/network
+  entitlements passed. The older archive remains historical evidence; create a new Apple
+  Distribution archive before submission.
+
+Time results are invalid unless the same run also records coverage. The opt-in real-Home benchmark
+must run in the actual application process after Home and Applications bookmarks are granted; an
+XCTest host without those bookmarks is not valid evidence. It must also fail when it finds fewer
+than 10 items or less than 1 GB, preventing a sandbox-container scan from being reported as a
+performance pass. CleanMyMac comparison targets and measured baselines are maintained in
+`docs/CLEANMYMAC_COMPARISON.md`.
 
 ## Evidence to retain
 

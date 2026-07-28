@@ -21,6 +21,7 @@ struct HistoryView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(AppText.text(.activity))
                             .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .accessibilityIdentifier("activity")
                         Text(AppText.text(.aPrivateTotalsOnlyHistoryOfSmartScansAndCompletedCleanups))
                             .foregroundStyle(.secondary)
                     }
@@ -47,6 +48,7 @@ struct HistoryView: View {
                         symbol: "externaldrive.badge.checkmark"
                     )
                 }
+                maintenanceCard
             }
             .padding(36)
 
@@ -102,6 +104,33 @@ struct HistoryView: View {
         .frame(maxWidth: .infinity)
         .background(Color.lumaSecondarySurface.opacity(0.62))
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private var maintenanceCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(AppText.text(.runSelectedMaintenance))
+                .font(.headline)
+            HStack(spacing: 12) {
+                ForEach(MaintenanceTaskType.allCases) { task in
+                    Button {} label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "wrench.and.screwdriver")
+                            Text(AppText.text(task.titleKey))
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(true)
+                }
+            }
+            Text(AppText.text(.maintenanceRequiresAPrivilegedHelperAndIsUnavailableInThisAppStoreBuild))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .background(Color.lumaSecondarySurface)
+        .clipShape(RoundedRectangle(cornerRadius: LumaStyle.cornerRadius, style: .continuous))
     }
 
     @ViewBuilder

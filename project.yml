@@ -37,14 +37,15 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         LSApplicationCategoryType: public.app-category.utilities
-        NSDesktopFolderUsageDescription: LumaClean scans only the folder you choose to identify files you may want to move to Trash.
-        NSDocumentsFolderUsageDescription: LumaClean scans only the folder you choose to identify files you may want to move to Trash.
-        NSDownloadsFolderUsageDescription: LumaClean scans only the folder you choose to identify files you may want to move to Trash.
+        NSDesktopFolderUsageDescription: LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.
+        NSDocumentsFolderUsageDescription: LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.
+        NSDownloadsFolderUsageDescription: LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.
         NSHumanReadableCopyright: © 2026 LumaClean Team
     entitlements:
       path: LumaClean/Config/LumaClean.entitlements
       properties:
         com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
         com.apple.security.files.user-selected.read-write: true
         com.apple.security.files.bookmarks.app-scope: true
     settings:
