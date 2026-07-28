@@ -318,6 +318,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case relativeSize
     case removalIsReversible
     case removalReview
+    case remove
     case removeFromProtectedList
     case resetToFullDisk
     case restorePurchases
@@ -889,6 +890,7 @@ enum AppText {
         .relativeSize: Entry(english: "Relative size", simplifiedChinese: "相对大小"),
         .removalIsReversible: Entry(english: "Removal is reversible", simplifiedChinese: "清理可以恢复"),
         .removalReview: Entry(english: "Removal Review", simplifiedChinese: "移除检查"),
+        .remove: Entry(english: "Remove", simplifiedChinese: "移除"),
         .removeFromProtectedList: Entry(english: "Remove from Protected List", simplifiedChinese: "从保护列表移除"),
         .resetToFullDisk: Entry(english: "Reset to Full Disk (/)", simplifiedChinese: "重置为全电脑磁盘 (/)"),
         .restorePurchases: Entry(english: "Restore Purchases", simplifiedChinese: "恢复购买"),

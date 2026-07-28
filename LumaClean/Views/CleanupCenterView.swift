@@ -130,7 +130,7 @@ struct CleanupCenterView: View {
                     let totalSize = groupItems.reduce(0) { $0 + $1.size }
                     Button {
                         activeGroup = group
-                        if let first = group.categories.first {
+                        if let first = availableCategories(for: group).first {
                             activeCategory = first
                         }
                     } label: {
@@ -142,6 +142,8 @@ struct CleanupCenterView: View {
                             Text(group.title)
                                 .font(.system(size: 14, weight: activeGroup == group ? .bold : .medium))
                                 .foregroundStyle(activeGroup == group ? Color.white : Color.primary)
+                                .lineLimit(1)
+                                .layoutPriority(1)
                             Spacer()
                             if totalSize > 0 {
                                 Text(totalSize.formattedBytes)
@@ -159,7 +161,7 @@ struct CleanupCenterView: View {
                 Spacer()
             }
             .padding(14)
-            .frame(width: 210)
+            .frame(width: 220)
             .background(Color.lumaSidebar)
 
             Divider()
@@ -168,58 +170,71 @@ struct CleanupCenterView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(activeGroup.title)
                     .font(.headline.weight(.bold))
+                    .lineLimit(1)
                     .padding(.horizontal, 14)
                     .padding(.top, 14)
 
-                ScrollView {
-                    VStack(spacing: 8) {
-                        ForEach(activeGroup.categories, id: \.self) { cat in
-                            let catItems = scanModel.items(in: cat)
-                            let totalBytes = catItems.reduce(0) { $0 + $1.size }
-                            let selectedBytes = catItems.filter { scanModel.selectedIDs.contains($0.id) }.reduce(0) { $0 + $1.size }
+                let currentCategories = availableCategories(for: activeGroup)
+                if currentCategories.isEmpty {
+                    ContentUnavailableView(
+                        AppText.text(.noItemsFound),
+                        systemImage: "checkmark.circle",
+                        description: Text(AppText.text(.noActionNeeded))
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            ForEach(currentCategories, id: \.self) { cat in
+                                let catItems = scanModel.items(in: cat)
+                                let totalBytes = catItems.reduce(0) { $0 + $1.size }
+                                let selectedBytes = catItems.filter { scanModel.selectedIDs.contains($0.id) }.reduce(0) { $0 + $1.size }
 
-                            Button {
-                                activeCategory = cat
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: cat.symbol)
-                                        .font(.system(size: 20))
-                                        .foregroundStyle(catColor(cat))
-                                        .frame(width: 32, height: 32)
-                                        .background(catColor(cat).opacity(0.12), in: Circle())
+                                Button {
+                                    activeCategory = cat
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: cat.symbol)
+                                            .font(.system(size: 20))
+                                            .foregroundStyle(catColor(cat))
+                                            .frame(width: 32, height: 32)
+                                            .background(catColor(cat).opacity(0.12), in: Circle())
 
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(cat.title)
-                                            .font(.subheadline.weight(activeCategory == cat ? .bold : .semibold))
-                                            .foregroundStyle(Color.primary)
-                                        Text(totalBytes.formattedBytes)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(cat.title)
+                                                .font(.subheadline.weight(activeCategory == cat ? .bold : .semibold))
+                                                .foregroundStyle(Color.primary)
+                                                .lineLimit(1)
+                                                .layoutPriority(1)
+                                            Text(totalBytes.formattedBytes)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+
+                                        Spacer()
+
+                                        if selectedBytes > 0 {
+                                            Text(selectedBytes.formattedBytes)
+                                                .font(.caption2.weight(.bold))
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 4)
+                                                .background(LumaStyle.cobalt.opacity(0.18), in: Capsule())
+                                                .foregroundStyle(LumaStyle.cobalt)
+                                        }
                                     }
-
-                                    Spacer()
-
-                                    if selectedBytes > 0 {
-                                        Text(selectedBytes.formattedBytes)
-                                            .font(.caption2.weight(.bold))
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 4)
-                                            .background(LumaStyle.cobalt.opacity(0.18), in: Capsule())
-                                            .foregroundStyle(LumaStyle.cobalt)
-                                    }
+                                    .padding(12)
+                                    .background(activeCategory == cat ? Color.lumaSecondarySurface : Color.clear)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .stroke(activeCategory == cat ? LumaStyle.cobalt.opacity(0.4) : Color.clear, lineWidth: 1)
+                                    )
                                 }
-                                .padding(12)
-                                .background(activeCategory == cat ? Color.lumaSecondarySurface : Color.clear)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(activeCategory == cat ? LumaStyle.cobalt.opacity(0.4) : Color.clear, lineWidth: 1)
-                                )
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
+                        .padding(.horizontal, 10)
                     }
-                    .padding(.horizontal, 10)
                 }
             }
             .frame(width: 250)
@@ -299,6 +314,10 @@ struct CleanupCenterView: View {
                                 }
                                 .padding(.leading, 24)
                                 .padding(.vertical, 3)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    scanModel.toggleSelection(item)
+                                }
                             }
                         } label: {
                             HStack(spacing: 12) {
@@ -416,6 +435,16 @@ struct CleanupCenterView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
+    }
+
+    private func availableCategories(for group: MainJunkGroup) -> [ScanCategory] {
+        let categoriesWithSizes = group.categories.map { cat -> (category: ScanCategory, bytes: Int64) in
+            let bytes = scanModel.items(in: cat).reduce(Int64(0)) { $0 + $1.size }
+            return (cat, bytes)
+        }
+        let filtered = categoriesWithSizes.filter { $0.bytes > 0 }
+        let sorted = filtered.sorted { $0.bytes > $1.bytes }
+        return sorted.map { $0.category }
     }
 
     private func catColor(_ category: ScanCategory) -> Color {

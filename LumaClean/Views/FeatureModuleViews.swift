@@ -29,25 +29,29 @@ struct ApplicationManagementView: View {
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                         }
-                        Button(AppText.text(
-                            applicationItems.isEmpty ? .startScan : .scanAgain
-                        )) {
+                        Button {
                             scanModel.startModuleScan(.applications)
+                        } label: {
+                            Text(AppText.text(
+                                applicationItems.isEmpty ? .startScan : .scanAgain
+                            ))
+                            .foregroundStyle(.white)
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(LumaStyle.cobalt)
                         .disabled(
                             !scanModel.hasSystemScanAccess
                                 || scanModel.phase == .scanning
                                 || scanModel.phase == .cleaning
                         )
-                        Picker(AppText.text(.applicationView), selection: $mode) {
+                        Picker("", selection: $mode) {
                             Text(AppText.text(.inventory)).tag(0)
                             Text(AppText.text(.unusedApplications)).tag(1)
-                            Text(AppText.text(.applicationRemoval)).tag(2)
                             Text(AppText.text(.appLeftovers)).tag(3)
                         }
                         .pickerStyle(.segmented)
-                        .frame(width: 460)
+                        .labelsHidden()
+                        .frame(width: 360)
                     }
                 }
             }
@@ -56,7 +60,13 @@ struct ApplicationManagementView: View {
             Divider()
 
             if mode == 0 {
-                inventoryContent
+                ItemListView(
+                    title: AppText.text(.inventory),
+                    categories: [.applicationBundles],
+                    descriptionOverride: AppText.text(
+                        .installedAppBundlesAndTheirStorageFootprint
+                    )
+                )
             } else if mode == 1 {
                 ItemListView(
                     title: AppText.text(.unusedApplications),
@@ -68,14 +78,6 @@ struct ApplicationManagementView: View {
                     },
                     descriptionOverride: AppText.text(
                         .applicationsNotOpenedForAtLeastSixMonths
-                    )
-                )
-            } else if mode == 2 {
-                ItemListView(
-                    title: AppText.text(.applicationRemoval),
-                    categories: [.applicationBundles],
-                    descriptionOverride: AppText.text(
-                        .installedAppBundlesAndTheirStorageFootprint
                     )
                 )
             } else {

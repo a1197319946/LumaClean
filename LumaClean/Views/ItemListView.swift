@@ -225,10 +225,18 @@ private struct FileItemRow: View {
                     item.displayName
                 )
             )
-            Image(systemName: item.category.symbol)
-                .font(.title3)
-                .foregroundStyle(safetyColor)
-                .frame(width: 28)
+            if item.category == .applicationBundles || item.url.pathExtension.lowercased() == "app" {
+                Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 32, height: 32)
+                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            } else {
+                Image(systemName: item.category.symbol)
+                    .font(.title3)
+                    .foregroundStyle(safetyColor)
+                    .frame(width: 28)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.displayName).font(.headline).lineLimit(1)
                 Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -263,6 +271,12 @@ private struct FileItemRow: View {
             .frame(width: 32)
         }
         .padding(.vertical, 8)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !isProtected {
+                scanModel.toggleSelection(item)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("fileRow.\(item.displayName)")
     }

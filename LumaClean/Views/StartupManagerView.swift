@@ -53,8 +53,7 @@ struct StartupManagerView: View {
             } else {
                 mainContent
             }
-            if activeTab == .backgroundItems,
-               !scanModel.items(in: .backgroundItems).isEmpty {
+            if !scanModel.items(in: activeTab.category).isEmpty {
                 bottomActionBar
             }
         }
@@ -147,35 +146,33 @@ struct StartupManagerView: View {
                         Text(activeTab.title)
                             .font(.title2.weight(.bold))
                         Spacer()
-                        if activeTab == .backgroundItems {
-                            let currentItems = scanModel.items(
-                                in: activeTab.category
-                            )
-                            let allSelected = !currentItems.isEmpty
-                                && currentItems.allSatisfy {
-                                    scanModel.selectedIDs.contains($0.id)
-                                }
-                            Button(allSelected
-                                ? AppText.text(.deselectAll)
-                                : AppText.text(.selectAll)
-                            ) {
-                                for item in currentItems {
-                                    if allSelected
-                                        && scanModel.selectedIDs.contains(
-                                            item.id
-                                        ) {
-                                        scanModel.toggleSelection(item)
-                                    } else if !allSelected
-                                        && !scanModel.selectedIDs.contains(
-                                            item.id
-                                        ) {
-                                        scanModel.toggleSelection(item)
-                                    }
+                        let currentItems = scanModel.items(
+                            in: activeTab.category
+                        )
+                        let allSelected = !currentItems.isEmpty
+                            && currentItems.allSatisfy {
+                                scanModel.selectedIDs.contains($0.id)
+                            }
+                        Button(allSelected
+                            ? AppText.text(.deselectAll)
+                            : AppText.text(.selectAll)
+                        ) {
+                            for item in currentItems {
+                                if allSelected
+                                    && scanModel.selectedIDs.contains(
+                                        item.id
+                                    ) {
+                                    scanModel.toggleSelection(item)
+                                } else if !allSelected
+                                    && !scanModel.selectedIDs.contains(
+                                        item.id
+                                    ) {
+                                    scanModel.toggleSelection(item)
                                 }
                             }
-                            .buttonStyle(.link)
-                            .disabled(currentItems.isEmpty)
                         }
+                        .buttonStyle(.link)
+                        .disabled(currentItems.isEmpty)
                     }
                     Text(activeTab.description)
                         .font(.subheadline)
@@ -195,17 +192,18 @@ struct StartupManagerView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(tabItems) { item in
+                        let isSelected = scanModel.selectedIDs.contains(item.id)
                         HStack(spacing: 14) {
-                            if activeTab == .backgroundItems {
-                                Button {
-                                    scanModel.toggleSelection(item)
-                                } label: {
-                                    Image(systemName: scanModel.selectedIDs.contains(item.id) ? "checkmark.square.fill" : "square")
-                                        .font(.system(size: 17))
-                                        .foregroundStyle(scanModel.selectedIDs.contains(item.id) ? LumaStyle.cobalt : .secondary)
-                                }
-                                .buttonStyle(.plain)
+                            Button {
+                                scanModel.toggleSelection(item)
+                            } label: {
+                                Image(systemName: activeTab == .loginItems
+                                    ? (isSelected ? "checkmark.circle.fill" : "circle")
+                                    : (isSelected ? "checkmark.square.fill" : "square"))
+                                    .font(.system(size: 17))
+                                    .foregroundStyle(isSelected ? LumaStyle.cobalt : .secondary)
                             }
+                            .buttonStyle(.plain)
 
                             // High quality App Icon Extraction
                             Image(nsImage: extractAppIcon(for: item.url))
@@ -232,16 +230,22 @@ struct StartupManagerView: View {
                                     .foregroundStyle(.secondary)
                             }
 
-                            Button {
-                                scanModel.reveal(item)
-                            } label: {
-                                Image(systemName: "chevron.right")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                            if activeTab == .backgroundItems {
+                                Button {
+                                    scanModel.reveal(item)
+                                } label: {
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                         .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            scanModel.toggleSelection(item)
+                        }
                     }
                     .listStyle(.inset)
                 }
@@ -252,7 +256,7 @@ struct StartupManagerView: View {
 
     private var bottomActionBar: some View {
         HStack {
-            let startupSelected = scanModel.selectedItems.filter { $0.category.section == .startup }
+            let startupSelected = scanModel.selectedItems.filter { $0.category == activeTab.category }
             Text(AppText.format(.valueSelectedValue,
                 startupSelected.count,
                 startupSelected.reduce(0) { $0 + $1.size }.formattedBytes
@@ -261,18 +265,19 @@ struct StartupManagerView: View {
 
             Spacer()
 
-            Button(AppText.text(.moveToTrash)) {
+            let buttonTitleKey: AppTextKey = activeTab == .loginItems ? .remove : .moveToTrash
+            Button(AppText.text(buttonTitleKey)) {
                 showConfirmation = true
             }
             .buttonStyle(.borderedProminent)
             .tint(LumaStyle.cobalt)
             .disabled(startupSelected.isEmpty || scanModel.phase == .cleaning)
             .confirmationDialog(
-                AppText.text(.moveSelectedSmartScanItemsToTrash),
+                AppText.text(activeTab == .loginItems ? .remove : .moveSelectedSmartScanItemsToTrash),
                 isPresented: $showConfirmation,
                 titleVisibility: .visible
             ) {
-                Button(AppText.text(.moveToTrash), role: .destructive) {
+                Button(AppText.text(buttonTitleKey), role: .destructive) {
                     Task {
                         await scanModel.clean(
                             startupSelected,
