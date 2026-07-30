@@ -19,7 +19,10 @@ final class FileScanServiceTests: XCTestCase {
         try write(Data(repeating: 0x41, count: 512), to: "Library/Caches/com.example/cache.tmp")
         try write(Data(repeating: 0x42, count: 2_048), to: "Movies/large.bin")
         let oldURL = try write(Data(repeating: 0x43, count: 1_200), to: "Archive/old.dat")
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -400 * 24 * 60 * 60)], ofItemAtPath: oldURL.path)
+        let oldOpenedAt = Date(
+            timeIntervalSinceNow: -400 * 24 * 60 * 60
+        )
+        try setAccessAndModificationDate(oldOpenedAt, for: oldURL)
         let duplicate = Data(repeating: 0x44, count: 8_192)
         try write(duplicate, to: "Duplicates/copy-a.dat")
         try write(duplicate, to: "Duplicates/copy-b.dat")
@@ -37,7 +40,14 @@ final class FileScanServiceTests: XCTestCase {
 
         XCTAssertTrue(output.items.contains(where: { $0.category == .systemCache && $0.displayName == "cache.tmp" }))
         XCTAssertTrue(output.items.contains(where: { $0.category == .largeFiles && $0.displayName == "large.bin" }))
-        XCTAssertTrue(output.items.contains(where: { $0.category == .oldFiles && $0.displayName == "old.dat" }))
+        let oldItem = try XCTUnwrap(output.items.first(where: {
+            $0.category == .oldFiles && $0.displayName == "old.dat"
+        }))
+        XCTAssertEqual(
+            try XCTUnwrap(oldItem.lastAccessedAt).timeIntervalSince1970,
+            oldOpenedAt.timeIntervalSince1970,
+            accuracy: 1
+        )
         let duplicates = output.items.filter { $0.category == .duplicateFiles }
         XCTAssertEqual(duplicates.count, 2)
         XCTAssertEqual(duplicates.filter { $0.safety == .protected }.count, 1)
@@ -46,6 +56,57 @@ final class FileScanServiceTests: XCTestCase {
         XCTAssertGreaterThan(application.size, 0)
         XCTAssertEqual(output.summary.filesScanned, 6)
         XCTAssertGreaterThan(output.summary.reclaimableBytes, 0)
+    }
+
+    func testSpaceMapBuildsAReusableIndexForNestedDirectories() async throws {
+        try write(Data(repeating: 0x4A, count: 8_192), to: "Parent/Child/file.bin")
+        try write(Data(repeating: 0x4B, count: 4_096), to: "sibling.bin")
+        try write(Data(repeating: 0x4C, count: 1_024), to: ".hidden.bin")
+
+        let index = try await SpaceMapService().scan(root: fixtureURL)
+        let rootItems = index.children(of: fixtureURL)
+        let parent = try XCTUnwrap(
+            rootItems.first(where: {
+                $0.name == "Parent"
+            })
+        )
+        let child = try XCTUnwrap(
+            index.children(of: parent.url).first(where: {
+                $0.name == "Child"
+            })
+        )
+        let file = try XCTUnwrap(
+            index.children(of: child.url).first(where: {
+                $0.name == "file.bin"
+            })
+        )
+
+        XCTAssertTrue(parent.isDirectory)
+        XCTAssertTrue(child.isDirectory)
+        XCTAssertGreaterThanOrEqual(parent.size, child.size)
+        XCTAssertGreaterThanOrEqual(child.size, file.size)
+        XCTAssertEqual(
+            rootItems.first(where: { $0.name == ".hidden.bin" })?.isHidden,
+            true
+        )
+    }
+
+    func testSpaceMapDoesNotFollowSymbolicLinks() async throws {
+        let target = try write(
+            Data(repeating: 0x4D, count: 4_096),
+            to: "Target/file.bin"
+        ).deletingLastPathComponent()
+        let link = fixtureURL.appending(path: "Target Alias")
+        try FileManager.default.createSymbolicLink(
+            at: link,
+            withDestinationURL: target
+        )
+
+        let index = try await SpaceMapService().scan(root: fixtureURL)
+        let rootItems = index.children(of: fixtureURL)
+
+        XCTAssertTrue(rootItems.contains { $0.name == "Target" })
+        XCTAssertFalse(rootItems.contains { $0.name == "Target Alias" })
     }
 
     func testPersonalLogOutsideCacheOrLogsFolderIsNotAutoSelected() async throws {
@@ -70,6 +131,32 @@ final class FileScanServiceTests: XCTestCase {
         let values = await progress.values
         XCTAssertEqual(values.last ?? -1, 1, accuracy: 0.001)
         XCTAssertTrue(values.allSatisfy { (0...1).contains($0) })
+    }
+
+    func testCleanupProgressReportsMeasuredDirectories() async throws {
+        try write(
+            Data(repeating: 0x11, count: 4_096),
+            to: "Library/Caches/com.example/cache.bin"
+        )
+        try write(
+            Data(repeating: 0x12, count: 4_096),
+            to: "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/account/msg/attach/photo.dat"
+        )
+        let recorder = ScanLocationRecorder()
+
+        _ = try await FileScanService(
+            homeDirectory: fixtureURL
+        ).scanSingleModule(
+            .cleanup,
+            root: fixtureURL,
+            progress: { status in
+                await recorder.append(status.currentFileName)
+            }
+        )
+
+        let names = await recorder.names
+        XCTAssertTrue(names.contains("Caches"))
+        XCTAssertTrue(names.contains("attach"))
     }
 
     func testSmartScanModulesCompleteInVisibleOrder() async throws {
@@ -232,6 +319,54 @@ final class FileScanServiceTests: XCTestCase {
         XCTAssertLessThan(elapsed, 8, "The deterministic cleanup fixture exceeded the scan-time budget")
     }
 
+    func testModernWeChatMediaIsIncludedForReviewWithoutDatabases() async throws {
+        let modernRoot = "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/account"
+        try write(
+            Data(repeating: 0x71, count: 3 * 1_024 * 1_024),
+            to: "\(modernRoot)/msg/attach/photo.dat"
+        )
+        try write(
+            Data(repeating: 0x72, count: 2 * 1_024 * 1_024),
+            to: "\(modernRoot)/msg/file/document.dat"
+        )
+        try write(
+            Data(repeating: 0x73, count: 1 * 1_024 * 1_024),
+            to: "\(modernRoot)/msg/video/clip.dat"
+        )
+        try write(
+            Data(repeating: 0x74, count: 512 * 1_024),
+            to: "\(modernRoot)/cache/month/thumbnail.dat"
+        )
+        try write(
+            Data(repeating: 0x75, count: 4 * 1_024 * 1_024),
+            to: "\(modernRoot)/db_storage/message/history.db"
+        )
+
+        let items = try await FileScanService(
+            homeDirectory: fixtureURL
+        ).scanSingleModule(
+            .cleanup,
+            root: fixtureURL
+        )
+        let modernItems = items.filter {
+            $0.category == .chatCaches
+                && $0.url.path.contains("/Documents/xwechat_files/")
+        }
+
+        XCTAssertTrue(modernItems.contains { $0.url.lastPathComponent == "attach" })
+        XCTAssertTrue(modernItems.contains { $0.url.lastPathComponent == "file" })
+        XCTAssertTrue(modernItems.contains { $0.url.lastPathComponent == "video" })
+        XCTAssertTrue(modernItems.contains { $0.url.lastPathComponent == "cache" })
+        XCTAssertFalse(modernItems.contains {
+            $0.url.path.contains("/db_storage/")
+        })
+        XCTAssertTrue(modernItems.allSatisfy { $0.safety == .review })
+        XCTAssertGreaterThanOrEqual(
+            modernItems.reduce(Int64(0)) { $0 + $1.size },
+            6 * 1_024 * 1_024
+        )
+    }
+
     func testFullSmartScanCompletesWithinBudgetWithoutDroppingModules() async throws {
         for index in 0..<600 {
             try write(
@@ -287,6 +422,46 @@ final class FileScanServiceTests: XCTestCase {
         XCTAssertTrue(output.items.contains { $0.category == .applicationBundles })
         XCTAssertEqual(output.items.filter { $0.category == .backgroundItems }.count, 5)
         XCTAssertLessThan(elapsed, 8, "The deterministic full smart scan exceeded its time budget")
+    }
+
+    @MainActor
+    func testSmartScanPublishesFirstActiveModuleBeforeBackgroundWorkStarts() async throws {
+        let applications = fixtureURL.appending(
+            path: "Applications",
+            directoryHint: .isDirectory
+        )
+        try FileManager.default.createDirectory(
+            at: applications,
+            withIntermediateDirectories: true
+        )
+        let suiteName = "LumaCleanScanViewModelTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let permissions = PermissionStore(
+            defaults: defaults,
+            startupDiskDirectory: fixtureURL,
+            homeDirectory: fixtureURL,
+            applicationsDirectory: applications
+        )
+        try permissions.saveStartupDisk(url: fixtureURL)
+        let model = ScanViewModel(
+            scanner: FileScanService(homeDirectory: fixtureURL),
+            permissions: permissions,
+            history: HistoryStore(defaults: defaults),
+            settings: SettingsStore(defaults: defaults)
+        )
+        model.bootstrap()
+        for _ in 0..<100 where !model.hasSystemScanAccess {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(model.hasSystemScanAccess)
+
+        model.startScan()
+        XCTAssertEqual(model.phase, .scanning)
+        XCTAssertEqual(model.status(for: .cleanup).phase, .scanning)
+        model.cancelScan()
     }
 
     func testDeduplicationKeepsTheSamePathWhenItBelongsToDifferentCategories() {
@@ -484,23 +659,46 @@ final class FileScanServiceTests: XCTestCase {
     }
 
     func testSpaceMapMeasuresAllTopLevelFoldersWithinBudget() async throws {
-        for directory in 0..<8 {
-            for file in 0..<100 {
+        for directory in 0..<40 {
+            for file in 0..<250 {
                 try write(
-                    Data(repeating: UInt8((directory + file) % 255), count: 4_096),
+                    Data(repeating: UInt8((directory + file) % 255), count: 512),
                     to: "Folder-\(directory)/file-\(file).bin"
                 )
             }
         }
 
+        let progress = ProgressRecorder()
         let startedAt = Date()
-        let items = try await SpaceMapService().scan(root: fixtureURL)
+        let index = try await SpaceMapService().scan(root: fixtureURL) { value in
+            await progress.append(value)
+        }
+        let items = index.children(of: fixtureURL)
         let elapsed = Date().timeIntervalSince(startedAt)
+        let progressValues = await progress.values
 
-        XCTAssertEqual(items.count, 8)
+        XCTAssertEqual(items.count, 40)
         XCTAssertTrue(items.allSatisfy { $0.isDirectory && $0.size > 0 })
-        XCTAssertGreaterThanOrEqual(items.reduce(Int64(0)) { $0 + $1.size }, 800 * 4_096)
-        XCTAssertLessThan(elapsed, 5, "The deterministic space-map fixture exceeded its time budget")
+        XCTAssertGreaterThanOrEqual(
+            items.reduce(Int64(0)) { $0 + $1.size },
+            10_000 * 512
+        )
+        XCTAssertLessThan(
+            elapsed,
+            2,
+            "The deterministic 10,000-file space-map fixture exceeded its time budget"
+        )
+        XCTAssertEqual(progressValues.last ?? -1, 1, accuracy: 0.001)
+        XCTAssertTrue(
+            zip(progressValues, progressValues.dropFirst()).allSatisfy {
+                $0.0 <= $0.1
+            }
+        )
+        XCTAssertLessThan(
+            progressValues.count,
+            30,
+            "Space-map progress callbacks should remain throttled"
+        )
     }
 
     func testSpaceMapUsesKnownMeasurementsForRestrictedContainerData() async throws {
@@ -522,10 +720,11 @@ final class FileScanServiceTests: XCTestCase {
             reasonKey: ScanCategory.chatCaches.explanationKey
         )
 
-        let items = try await SpaceMapService().scan(
+        let index = try await SpaceMapService().scan(
             root: fixtureURL,
             knownRestrictedItems: [knownItem]
         )
+        let items = index.children(of: fixtureURL)
 
         let library = try XCTUnwrap(items.first {
             $0.url.lastPathComponent == "Library"
@@ -832,6 +1031,80 @@ final class FileScanServiceTests: XCTestCase {
         XCTAssertEqual(appOnlyItems.first?.category, .appExtension)
     }
 
+    func testRealStartupDiskSpaceMapBenchmarkWhenExplicitlyEnabled() async throws {
+        let markerPath = FileManager.default.temporaryDirectory
+            .appendingPathComponent("lumaclean-real-spacemap-benchmark")
+            .path
+        guard ProcessInfo.processInfo.environment["LUMACLEAN_REAL_SPACEMAP_BENCHMARK"] == "1"
+                || FileManager.default.fileExists(atPath: markerPath) else {
+            throw XCTSkip(
+                "Set LUMACLEAN_REAL_SPACEMAP_BENCHMARK=1 for the read-only startup-disk benchmark"
+            )
+        }
+
+        let preferencesURL = SystemPathResolver.currentUserHomeDirectory
+            .appending(
+                path: "Library/Containers/app.lumaclean.mac/Data/Library/Preferences/app.lumaclean.mac.plist",
+                directoryHint: .notDirectory
+            )
+        let preferencesData = try Data(contentsOf: preferencesURL)
+        let preferences = try XCTUnwrap(
+            PropertyListSerialization.propertyList(
+                from: preferencesData,
+                options: [],
+                format: nil
+            ) as? [String: Any]
+        )
+        let bookmarkData = try XCTUnwrap(
+            preferences["systemScanBookmark.startupDisk"] as? Data
+        )
+        var bookmarkIsStale = false
+        let startupDisk = try URL(
+            resolvingBookmarkData: bookmarkData,
+            options: [.withSecurityScope],
+            relativeTo: nil,
+            bookmarkDataIsStale: &bookmarkIsStale
+        )
+        guard startupDisk.path == "/" else {
+            throw XCTSkip(
+                "Grant Macintosh HD access in LumaClean before running the real benchmark"
+            )
+        }
+        guard startupDisk.startAccessingSecurityScopedResource() else {
+            XCTFail("The saved Macintosh HD security-scoped bookmark could not be opened")
+            return
+        }
+        defer { startupDisk.stopAccessingSecurityScopedResource() }
+
+        let startedAt = Date()
+        let index = try await SpaceMapService().scan(root: startupDisk)
+        let elapsed = Date().timeIntervalSince(startedAt)
+        let itemCount = index.itemCount
+        let rootBytes = index.children(of: startupDisk).reduce(Int64(0)) {
+            $0 + $1.size
+        }
+
+        print(
+            "LUMACLEAN_REAL_SPACEMAP_BENCHMARK "
+                + "elapsed=\(elapsed) items=\(itemCount) bytes=\(rootBytes)"
+        )
+        XCTAssertGreaterThan(
+            itemCount,
+            100_000,
+            "The benchmark did not cover enough of the real startup disk"
+        )
+        XCTAssertGreaterThan(
+            rootBytes,
+            10 * 1_024 * 1_024 * 1_024,
+            "The benchmark byte coverage is too small for a startup-disk comparison"
+        )
+        XCTAssertLessThan(
+            elapsed,
+            90,
+            "The real startup-disk space-map scan exceeded its performance budget"
+        )
+    }
+
     func testRealHomeCleanupBenchmarkWhenExplicitlyEnabled() async throws {
         let markerPath = FileManager.default.temporaryDirectory
             .appendingPathComponent("lumaclean-real-home-benchmark")
@@ -886,11 +1159,35 @@ final class FileScanServiceTests: XCTestCase {
             throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
         }
     }
+
+    private func setAccessAndModificationDate(
+        _ date: Date,
+        for url: URL
+    ) throws {
+        let value = timeval(
+            tv_sec: time_t(date.timeIntervalSince1970),
+            tv_usec: 0
+        )
+        var values = [value, value]
+        let result = values.withUnsafeMutableBufferPointer { buffer in
+            url.path.withCString { path in
+                utimes(path, buffer.baseAddress)
+            }
+        }
+        if result != 0 {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+    }
 }
 
 private actor ProgressRecorder {
     private(set) var values: [Double] = []
     func append(_ value: Double) { values.append(value) }
+}
+
+private actor ScanLocationRecorder {
+    private(set) var names: [String] = []
+    func append(_ name: String) { names.append(name) }
 }
 
 private actor ModuleEventRecorder {

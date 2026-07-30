@@ -56,10 +56,16 @@ final class StoreAndSettingsTests: XCTestCase {
         AppText.setLanguage(.english)
         XCTAssertEqual(AppText.text(.overview), "Overview")
         XCTAssertEqual(AppText.format(.percentComplete, 72), "72% complete")
+        XCTAssertEqual(AppText.text(.menuBarCpuLabel), "CPU")
+        XCTAssertEqual(AppText.text(.menuBarRamLabel), "RAM")
+        XCTAssertEqual(AppText.text(.menuBarDiskLabel), "SSD")
 
         AppText.setLanguage(.simplifiedChinese)
         XCTAssertEqual(AppText.text(.overview), "概览")
         XCTAssertEqual(AppText.format(.percentComplete, 72), "已完成 72%")
+        XCTAssertEqual(AppText.text(.menuBarCpuLabel), "CPU")
+        XCTAssertEqual(AppText.text(.menuBarRamLabel), "RAM")
+        XCTAssertEqual(AppText.text(.menuBarDiskLabel), "SSD")
     }
 
     func testProtectedListCanBeCleared() {
@@ -101,7 +107,7 @@ final class StoreAndSettingsTests: XCTestCase {
         XCTAssertFalse(restored.showNetInMenuBar)
     }
 
-    func testSystemScanPermissionStoreRestoresHomeAndApplicationsIndependently() throws {
+    func testSystemScanPermissionStoreRestoresStartupDiskAndDerivedLocations() throws {
         let base = FileManager.default.temporaryDirectory
             .appending(path: "LumaCleanPermissionTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         let home = base.appending(path: "Home", directoryHint: .isDirectory)
@@ -112,13 +118,17 @@ final class StoreAndSettingsTests: XCTestCase {
 
         let store = PermissionStore(
             defaults: defaults,
+            startupDiskDirectory: base,
             homeDirectory: home,
             applicationsDirectory: applications
         )
-        try store.save(url: home, for: .home)
-        try store.save(url: applications, for: .applications)
+        try store.saveStartupDisk(url: base)
 
         let restored = try store.restoreSystemAuthorization()
+        XCTAssertEqual(
+            restored.startupDiskURL?.standardizedFileURL,
+            base.standardizedFileURL
+        )
         XCTAssertEqual(restored.homeURL?.standardizedFileURL, home.standardizedFileURL)
         XCTAssertEqual(
             restored.applicationsURL?.standardizedFileURL,
@@ -126,11 +136,12 @@ final class StoreAndSettingsTests: XCTestCase {
         )
         XCTAssertTrue(restored.isComplete)
 
-        store.clear(.applications)
-        let partial = try store.restoreSystemAuthorization()
-        XCTAssertEqual(partial.homeURL?.standardizedFileURL, home.standardizedFileURL)
-        XCTAssertNil(partial.applicationsURL)
-        XCTAssertFalse(partial.isComplete)
+        store.clear()
+        let cleared = try store.restoreSystemAuthorization()
+        XCTAssertNil(cleared.startupDiskURL)
+        XCTAssertNil(cleared.homeURL)
+        XCTAssertNil(cleared.applicationsURL)
+        XCTAssertFalse(cleared.isComplete)
     }
 
     func testSystemScanPermissionStoreRejectsAnUnrelatedFolder() throws {
@@ -146,11 +157,12 @@ final class StoreAndSettingsTests: XCTestCase {
 
         let store = PermissionStore(
             defaults: defaults,
+            startupDiskDirectory: base,
             homeDirectory: home,
             applicationsDirectory: applications
         )
-        XCTAssertThrowsError(try store.save(url: unrelated, for: .home))
-        XCTAssertThrowsError(try store.save(url: home, for: .applications))
+        XCTAssertThrowsError(try store.saveStartupDisk(url: unrelated))
+        XCTAssertThrowsError(try store.saveStartupDisk(url: home))
     }
 
     func testSystemPathResolverPrefersThePosixHomeOverASandboxContainer() {
@@ -216,6 +228,37 @@ final class StoreAndSettingsTests: XCTestCase {
         XCTAssertTrue(HistoryStore(defaults: defaults).scans.isEmpty)
     }
 
+    func testSoftwareUpdaterRestoresTheLastCachedResultWithoutScanning() async throws {
+        let appURL = URL(
+            fileURLWithPath: "/Applications/Cached.app",
+            isDirectory: true
+        )
+        let cached = [
+            AppUpdateInfo(
+                id: appURL.path,
+                appName: "Cached",
+                bundleIdentifier: "app.example.cached",
+                appURL: appURL,
+                currentVersion: "1.0",
+                latestVersion: "1.1",
+                updateStatus: .updateAvailable,
+                size: 1_024,
+                appStoreURL: nil
+            )
+        ]
+        defaults.set(
+            try JSONEncoder().encode(cached),
+            forKey: "appUpdaterResultsV1"
+        )
+
+        let restored = await AppUpdaterService(
+            session: .shared,
+            defaults: defaults
+        ).cachedResults()
+
+        XCTAssertEqual(restored, cached)
+    }
+
     func testScanActivityStoresOnlySummaryData() {
         let history = HistoryStore(defaults: defaults)
         history.addScan(ScanActivityRecord(
@@ -229,13 +272,6 @@ final class StoreAndSettingsTests: XCTestCase {
         XCTAssertEqual(restored.scans.first?.filesScanned, 42)
         XCTAssertEqual(restored.scans.first?.recommendationCount, 5)
         XCTAssertEqual(restored.scans.first?.recommendationBytes, 8_192)
-    }
-
-    func testFreeQuotaStartsAtTwoGigabytesAndThenUsesMonthlyAllowance() {
-        let quota = FreeQuotaStore(defaults: defaults)
-        XCTAssertEqual(quota.remainingBytes, 2 * 1_024 * 1_024 * 1_024)
-        quota.record(bytes: 100)
-        XCTAssertEqual(quota.remainingBytes, 500 * 1_024 * 1_024 - 100)
     }
 
     func testStoreKitConfigurationLoadsAndLifetimeEntitlementRestores() async throws {

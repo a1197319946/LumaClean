@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SmartScanView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
-    @EnvironmentObject private var purchases: PurchaseManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let openSection: (AppSection) -> Void
     @State private var showCleanupConfirmation = false
@@ -11,9 +10,19 @@ struct SmartScanView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    pageHeader
+                    if scanModel.phase != .scanning {
+                        pageHeader
+                    }
                     if let activeModule {
-                        activeModuleCard(activeModule)
+                        ZStack(alignment: .topLeading) {
+                            activeModuleCard(activeModule)
+                                .id(activeModule)
+                                .transition(.opacity)
+                        }
+                        .animation(
+                            reduceMotion ? nil : .easeOut(duration: 0.14),
+                            value: activeModule
+                        )
                         compactModuleGrid(excluding: activeModule)
                     } else {
                         resultGrid
@@ -25,7 +34,6 @@ struct SmartScanView: View {
             }
             actionBar
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: scanModel.phase)
         .confirmationDialog(AppText.text(.moveSelectedSmartScanItemsToTrash),
             isPresented: $showCleanupConfirmation,
             titleVisibility: .visible
@@ -34,7 +42,7 @@ struct SmartScanView: View {
                 AppText.format(.moveValueItemsToTrash, scanModel.selectedItems.count),
                 role: .destructive
             ) {
-                Task { await scanModel.cleanSelected(isPro: purchases.isPro) }
+                Task { await scanModel.cleanSelected() }
             }
             .accessibilityIdentifier("smartScanConfirmCleanup")
             Button(AppText.text(.cancel), role: .cancel) { }
@@ -59,6 +67,17 @@ struct SmartScanView: View {
                     .font(.title3)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 760, alignment: .leading)
+                if scanModel.phase == .idle,
+                   let daysSinceLastScan {
+                    Text(daysSinceLastScan == 0
+                        ? AppText.text(.lastSmartScanWasToday)
+                        : AppText.format(
+                            .lastSmartScanWasValueDaysAgo,
+                            daysSinceLastScan
+                        ))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(LumaStyle.amber)
+                }
                 if scanModel.phase == .complete {
                     Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
                         .font(.caption.weight(.semibold))
@@ -73,16 +92,13 @@ struct SmartScanView: View {
                 Button(AppText.text(.reScan)) { scanModel.startScan() }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("smartScan.headerAction")
-            } else if scanModel.phase == .idle {
-                Button(AppText.text(.startSmartScan)) { scanModel.startScan() }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("smartScan.headerAction")
             }
         }
     }
 
     private func activeModuleCard(_ module: SmartScanModule) -> some View {
         let status = scanModel.status(for: module)
+        let location = activeScanLocation(fallback: status)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 18) {
                 moduleIcon(module, isActive: true)
@@ -106,12 +122,12 @@ struct SmartScanView: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(LumaStyle.violet)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(status.currentFileName.isEmpty
+                    Text(location.name.isEmpty
                          ? AppText.text(.preparingModule)
-                         : status.currentFileName)
+                         : location.name)
                         .font(.headline)
                         .lineLimit(1)
-                    Text(status.currentContainerPath)
+                    Text(location.path)
                         .font(.caption)
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
@@ -132,6 +148,28 @@ struct SmartScanView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("smartScan.active.\(module.rawValue)")
+    }
+
+    private func activeScanLocation(
+        fallback status: SmartScanModuleStatus
+    ) -> (name: String, path: String) {
+        guard let liveStatus = scanModel.scanProgressStatus else {
+            return (
+                status.currentFileName,
+                status.currentContainerPath
+            )
+        }
+        let path = liveStatus.currentContainerPath
+        let folderName = URL(
+            fileURLWithPath: path,
+            isDirectory: true
+        ).lastPathComponent
+        let currentName = liveStatus.currentFileName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return (
+            currentName.isEmpty ? folderName : currentName,
+            path
+        )
     }
 
     private func compactModuleGrid(excluding active: SmartScanModule) -> some View {
@@ -228,7 +266,7 @@ struct SmartScanView: View {
             Spacer()
             Button(actionTitle) { performPrimaryAction() }
                 .buttonStyle(PrimaryActionButtonStyle())
-                .disabled(scanModel.phase == .cleaning)
+                .disabled(isPrimaryActionDisabled)
                 .accessibilityIdentifier("smartScan.primaryAction")
         }
         .padding(.horizontal, 32)
@@ -238,7 +276,10 @@ struct SmartScanView: View {
     }
 
     private var activeModule: SmartScanModule? {
-        scanModel.moduleStatuses.first(where: { $0.phase == .scanning })?.module
+        guard scanModel.phase == .scanning else { return nil }
+        return scanModel.moduleStatuses.first(where: {
+            $0.phase == .scanning
+        })?.module ?? scanModel.moduleStatuses.last?.module
     }
 
     private var headerTitle: String {
@@ -272,17 +313,43 @@ struct SmartScanView: View {
         max(0, scanModel.summary.finishedAt.timeIntervalSince(scanModel.summary.startedAt))
     }
 
+    private var daysSinceLastScan: Int? {
+        guard let date = scanModel.history.scans.first?.date else {
+            return nil
+        }
+        let calendar = Calendar.current
+        return max(
+            0,
+            calendar.dateComponents(
+                [.day],
+                from: calendar.startOfDay(for: date),
+                to: calendar.startOfDay(for: .now)
+            ).day ?? 0
+        )
+    }
+
     private var actionTitle: String {
         switch scanModel.phase {
         case .scanning: return AppText.text(.stopScan)
-        case .complete:
-            return scanModel.selectedItems.isEmpty
-                ? AppText.text(.scanAgain)
-                : AppText.text(.processSelected)
+        case .complete: return AppText.text(.processSelected)
         case .cleaning: return AppText.text(.processing)
         case .failed: return AppText.text(.tryAgain)
+        case .idle: return AppText.text(.startSmartScan)
+        }
+    }
+
+    private var isPrimaryActionDisabled: Bool {
+        switch scanModel.phase {
+        case .scanning:
+            return false
+        case .complete:
+            return scanModel.selectedItems.isEmpty
+        case .cleaning:
+            return true
+        case .failed:
+            return false
         case .idle:
-            return AppText.text(.startSmartScan)
+            return !scanModel.hasSystemScanAccess
         }
     }
 
@@ -313,9 +380,7 @@ struct SmartScanView: View {
         case .scanning:
             scanModel.cancelScan()
         case .complete:
-            if scanModel.selectedItems.isEmpty {
-                scanModel.startScan()
-            } else {
+            if !scanModel.selectedItems.isEmpty {
                 showCleanupConfirmation = true
             }
         case .cleaning:
@@ -358,6 +423,7 @@ struct SmartScanView: View {
         case .security: return AppText.text(.reviewingLocalSecuritySignals2)
         case .startup: return AppText.text(.checkingStartupAndBackgroundItems)
         case .applications: return AppText.text(.readingApplicationsAndUpdateSources)
+        case .updater: return AppText.text(.scanForOutdatedApplications)
         case .organizer: return AppText.text(.comparingLargeOldDuplicateAndSimilarFiles)
         }
     }
@@ -400,6 +466,8 @@ struct SmartScanView: View {
             return AppText.text(.loginItemsAndBackgroundComponentsThatCanAffectStartup)
         case .applications:
             return AppText.text(.installedApplicationsVersionSourcesAndAssociatedLeftovers)
+        case .updater:
+            return AppText.text(.appUpdaterDescription)
         case .organizer:
             return AppText.text(.largeOldByteIdenticalAndVisuallySimilarPersonalFiles)
         }
@@ -411,6 +479,7 @@ struct SmartScanView: View {
         case .security: return LumaStyle.violet
         case .startup: return LumaStyle.amber
         case .applications: return LumaStyle.cobalt
+        case .updater: return LumaStyle.cobalt
         case .organizer: return .secondary
         }
     }

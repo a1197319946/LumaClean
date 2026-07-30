@@ -28,7 +28,6 @@
 		45D602254D98AEDE01CEA48C /* CleanupProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6159D692376C774DAF15517E /* CleanupProgressView.swift */; };
 		4A91C2AB0993B4E9E7AFA716 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AAB31A499140BEA90BE18EF1 /* InfoPlist.strings */; };
 		548D62B6F9E6E0C65A05F130 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 825EC7D3243B73E18097AC76 /* PrivacyInfo.xcprivacy */; };
-		59A1003D45356C5A0AC7BE30 /* FreeQuotaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9AE8E2EFF5F0ACFEA8053F2 /* FreeQuotaStore.swift */; };
 		73F67F50B425FD96FF029A05 /* FeatureModuleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690844C697C7B5064469B7B5 /* FeatureModuleViews.swift */; };
 		7713A4E57E60222E73D9B941 /* SpaceMapViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E26EA135AE713BBA6C91BA3 /* SpaceMapViewModel.swift */; };
 		7E58E19593D2227D1A3FAACA /* FileScanServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A760A6A4A1BFEB2BC9D205B /* FileScanServiceTests.swift */; };
@@ -123,7 +122,6 @@
 		B3EF29679E57C377181B67B5 /* CleanupCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleanupCenterView.swift; sourceTree = "<group>"; };
 		B54C6494FDC681346901E238 /* StartupManagerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartupManagerView.swift; sourceTree = "<group>"; };
 		C08F4BEDAAAE14699F74FFAF /* AppText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppText.swift; sourceTree = "<group>"; };
-		C9AE8E2EFF5F0ACFEA8053F2 /* FreeQuotaStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FreeQuotaStore.swift; sourceTree = "<group>"; };
 		C9EACCBE80E465D2FA6ABFDE /* ApplicationInventoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationInventoryService.swift; sourceTree = "<group>"; };
 		CC5ECF94A8106EA22A546814 /* ScanModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanModels.swift; sourceTree = "<group>"; };
 		DBBED2F9023EC2032DC5442F /* MenuBarCompanionLabelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarCompanionLabelView.swift; sourceTree = "<group>"; };
@@ -249,7 +247,6 @@
 				47283E14EEAA1F37764825ED /* CleanupService.swift */,
 				EEB16C45A07582AFFED18496 /* ExtensionManagerService.swift */,
 				7BC46055C296F7C97DA9FC49 /* FileScanService.swift */,
-				C9AE8E2EFF5F0ACFEA8053F2 /* FreeQuotaStore.swift */,
 				084A05B800F9F58071E40B91 /* HistoryStore.swift */,
 				462B322CB2F28CDDF0D9F968 /* MaintenanceService.swift */,
 				F8FA65C9BFA4D39205A79D10 /* PermissionStore.swift */,
@@ -455,7 +452,6 @@
 				73F67F50B425FD96FF029A05 /* FeatureModuleViews.swift in Sources */,
 				B2795B48A29DAECE13440154 /* FileOrganizerView.swift in Sources */,
 				A7CC62DFEB842D5A9F300A3A /* FileScanService.swift in Sources */,
-				59A1003D45356C5A0AC7BE30 /* FreeQuotaStore.swift in Sources */,
 				F3A1E114F3BDEBCFF3747EEE /* HistoryStore.swift in Sources */,
 				88EEB8648B9110DA60BCBD41 /* HistoryView.swift in Sources */,
 				A2DCC713BAE7FFAFB1FA8F69 /* ItemListView.swift in Sources */,

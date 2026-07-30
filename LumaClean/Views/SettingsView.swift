@@ -55,40 +55,15 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
 
-            Section(AppText.text(.systemScanAccess)) {
-                permissionRow(
-                    title: AppText.text(.homeFolder),
-                    isGranted: scanModel.systemAuthorization.homeURL != nil
-                )
-                permissionRow(
-                    title: AppText.text(.applicationsFolder),
-                    isGranted: scanModel.systemAuthorization.applicationsURL != nil
-                )
-                Text(AppText.text(.systemScanAccessDescription))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                HStack {
-                    if !scanModel.hasSystemScanAccess {
-                        Button(AppText.text(.grantAccess)) {
-                            scanModel.grantSystemAccessWithoutScanning()
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                    Spacer()
-                    if !scanModel.authorizedRoots.isEmpty {
-                        Button(AppText.text(.forgetSystemAccess), role: .destructive) {
-                            scanModel.forgetSystemAccess()
-                        }
-                    }
-                }
-                Text(AppText.text(.accessIsGrantedByMacOsAndStoredAsASecurityScopedBookmarkOnThisMac))
-                    .font(.caption).foregroundStyle(.secondary)
-                if !settings.protectedPaths.isEmpty {
+            if !settings.protectedPaths.isEmpty {
+                Section(AppText.text(.protected)) {
                     HStack {
                         Text(AppText.format(.valueManuallyProtectedItems, settings.protectedPaths.count))
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Button(AppText.text(.clearProtectedList), role: .destructive) { scanModel.clearProtectedItems() }
+                        Button(AppText.text(.clearProtectedList), role: .destructive) {
+                            scanModel.clearProtectedItems()
+                        }
                     }
                 }
             }
@@ -130,7 +105,7 @@ struct SettingsView: View {
                     }
                     Text(purchases.isPro
                          ? AppText.text(.lumacleanProIsActive)
-                         : AppText.text(.unlimitedCleanupSmartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates))
+                         : AppText.text(.smartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -168,18 +143,6 @@ struct SettingsView: View {
     private func legalButton(_ document: LegalDocument) -> some View {
         Button(document.title) { legalDocument = document }
             .buttonStyle(.link)
-    }
-
-    private func permissionRow(title: String, isGranted: Bool) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: isGranted ? "checkmark.circle.fill" : "circle.dashed")
-                .foregroundStyle(isGranted ? LumaStyle.jade : Color.secondary)
-            Text(title)
-            Spacer()
-            Text(AppText.text(isGranted ? .accessGranted : .accessRequired))
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(isGranted ? LumaStyle.jade : Color.secondary)
-        }
     }
 
     private var appVersion: String {

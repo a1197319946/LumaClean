@@ -58,7 +58,6 @@ enum MainJunkGroup: String, CaseIterable, Identifiable {
 
 struct CleanupCenterView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
-    @EnvironmentObject private var purchases: PurchaseManager
     @State private var activeGroup: MainJunkGroup = .systemJunk
     @State private var activeCategory: ScanCategory = .systemCache
     @State private var showConfirmation = false
@@ -103,9 +102,14 @@ struct CleanupCenterView: View {
             Spacer()
             let buttonTitleKey: AppTextKey = scanModel.items(in: .cleanup).isEmpty ? .startScan : .scanAgain
             VStack(alignment: .trailing, spacing: 6) {
-                Button(AppText.text(buttonTitleKey)) {
+                Button {
                     scanModel.startModuleScan(.cleanup)
+                } label: {
+                    Text(AppText.text(buttonTitleKey))
+                        .foregroundStyle(.white)
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(LumaStyle.cobalt)
                 .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
                 if let duration = scanModel.moduleScanDurations[.cleanup],
                    scanModel.phase != .scanning {
@@ -149,20 +153,25 @@ struct CleanupCenterView: View {
                                 Text(totalSize.formattedBytes)
                                     .font(.caption2.weight(.medium))
                                     .foregroundStyle(activeGroup == group ? Color.white.opacity(0.85) : Color.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
                             }
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background(activeGroup == group ? LumaStyle.cobalt : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
                 }
                 Spacer()
             }
             .padding(14)
-            .frame(width: 220)
-            .background(Color.lumaSidebar)
+            .frame(width: 255)
+            .background(Color.lumaSecondarySurface.opacity(0.35))
 
             Divider()
 
@@ -220,19 +229,27 @@ struct CleanupCenterView: View {
                                                 .padding(.vertical, 4)
                                                 .background(LumaStyle.cobalt.opacity(0.18), in: Capsule())
                                                 .foregroundStyle(LumaStyle.cobalt)
+                                        } else {
+                                            Text(totalBytes.formattedBytes)
+                                                .font(.caption.monospacedDigit())
+                                                .foregroundStyle(.secondary)
                                         }
                                     }
                                     .padding(12)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .background(activeCategory == cat ? Color.lumaSecondarySurface : Color.clear)
                                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                                             .stroke(activeCategory == cat ? LumaStyle.cobalt.opacity(0.4) : Color.clear, lineWidth: 1)
                                     )
+                                    .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
+                                .frame(maxWidth: .infinity)
                             }
                         }
+                        .frame(maxWidth: .infinity)
                         .padding(.horizontal, 10)
                     }
                 }
@@ -288,10 +305,10 @@ struct CleanupCenterView: View {
 
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.displayName)
-                                            .font(.caption.weight(.medium))
+                                            .font(.subheadline.weight(.semibold))
                                             .lineLimit(1)
                                         Text(item.url.path)
-                                            .font(.caption2)
+                                            .font(.caption)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                             .truncationMode(.middle)
@@ -300,7 +317,7 @@ struct CleanupCenterView: View {
                                     Spacer()
 
                                     Text(item.size.formattedBytes)
-                                        .font(.system(.caption, design: .monospaced))
+                                        .font(.system(.subheadline, design: .monospaced))
                                         .foregroundStyle(.secondary)
 
                                     Button {
@@ -314,6 +331,7 @@ struct CleanupCenterView: View {
                                 }
                                 .padding(.leading, 24)
                                 .padding(.vertical, 3)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 .contentShape(Rectangle())
                                 .onTapGesture {
                                     scanModel.toggleSelection(item)
@@ -356,9 +374,12 @@ struct CleanupCenterView: View {
                                     .font(.system(.body, design: .monospaced).weight(.bold))
                             }
                             .padding(.vertical, 4)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                     }
                     .listStyle(.inset)
+                    .scrollContentBackground(.hidden)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -378,8 +399,7 @@ struct CleanupCenterView: View {
             Button(AppText.text(.moveToTrash)) {
                 showConfirmation = true
             }
-            .buttonStyle(.borderedProminent)
-            .tint(LumaStyle.cobalt)
+            .buttonStyle(PrimaryActionButtonStyle())
             .disabled(scanModel.selectedItems.filter { $0.category.section == .cleanupCenter }.isEmpty || scanModel.phase == .cleaning)
             .confirmationDialog(
                 AppText.text(.moveSelectedSmartScanItemsToTrash),
@@ -391,10 +411,7 @@ struct CleanupCenterView: View {
                         let cleanupItems = scanModel.selectedItems.filter {
                             $0.category.section == .cleanupCenter
                         }
-                        await scanModel.clean(
-                            cleanupItems,
-                            isPro: purchases.isPro
-                        )
+                        await scanModel.clean(cleanupItems)
                     }
                 }
                 Button(AppText.text(.cancel), role: .cancel) {}
@@ -418,20 +435,25 @@ struct CleanupCenterView: View {
     }
 
     private var emptyPermissionState: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Image(systemName: "lock.badge.clock")
-                .font(.system(size: 44))
+                .font(.system(size: 48))
                 .foregroundStyle(LumaStyle.cobalt)
             Text(AppText.text(.systemScanAccess))
-                .font(.title3.weight(.semibold))
+                .font(.title2.weight(.bold))
             Text(AppText.text(.systemScanAccessRequired))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 520)
-            Button(AppText.text(.grantAccess)) {
+                .frame(maxWidth: 500)
+            Button {
                 scanModel.grantSystemAccessWithoutScanning()
+            } label: {
+                Text(AppText.text(.grantAccess))
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
+            .tint(LumaStyle.cobalt)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
@@ -442,9 +464,9 @@ struct CleanupCenterView: View {
             let bytes = scanModel.items(in: cat).reduce(Int64(0)) { $0 + $1.size }
             return (cat, bytes)
         }
-        let filtered = categoriesWithSizes.filter { $0.bytes > 0 }
-        let sorted = filtered.sorted { $0.bytes > $1.bytes }
-        return sorted.map { $0.category }
+        let withItems = categoriesWithSizes.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }.map { $0.category }
+        let emptyCats = categoriesWithSizes.filter { $0.bytes == 0 }.map { $0.category }
+        return withItems + emptyCats
     }
 
     private func catColor(_ category: ScanCategory) -> Color {

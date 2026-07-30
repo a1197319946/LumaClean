@@ -5,6 +5,7 @@ import Foundation
 final class SpaceMapViewModel: ObservableObject {
     @Published private(set) var phase: SpaceMapPhase = .idle
     @Published private(set) var progress: Double = 0
+    @Published private(set) var scanTargetURL = URL(fileURLWithPath: "/", isDirectory: true)
     @Published private(set) var rootURL: URL?
     @Published private(set) var currentURL: URL?
     @Published private(set) var history: [URL] = []
@@ -16,6 +17,7 @@ final class SpaceMapViewModel: ObservableObject {
     private let service: SpaceMapService
     private var task: Task<Void, Never>?
     private var securityScopeRoot: URL?
+    private var index: SpaceMapIndex?
     private var knownRestrictedItems: [ScanItem] = []
 
     init(service: SpaceMapService = SpaceMapService()) {
@@ -41,6 +43,7 @@ final class SpaceMapViewModel: ObservableObject {
         if let explicitKnownItems {
             knownRestrictedItems = explicitKnownItems
         }
+        scanTargetURL = root
         let isNewScope = explicitScopeRoot.map {
             $0.standardizedFileURL != securityScopeRoot?.standardizedFileURL
         } ?? false
@@ -61,6 +64,7 @@ final class SpaceMapViewModel: ObservableObject {
         currentURL = root
         selectedPaths = []
         items = []
+        index = nil
         progress = 0
         scanDuration = nil
         phase = .scanning
@@ -81,7 +85,8 @@ final class SpaceMapViewModel: ObservableObject {
                     await self?.receiveProgress(fraction)
                 }
                 guard !Task.isCancelled else { return }
-                items = output
+                index = output
+                items = output.children(of: root)
                 progress = 1
                 scanDuration = Date().timeIntervalSince(startedAt)
                 phase = .complete
@@ -103,20 +108,36 @@ final class SpaceMapViewModel: ObservableObject {
         scan(root: url, securityScopeRoot: url)
     }
 
+    func selectStartupDisk() {
+        scanTargetURL = URL(fileURLWithPath: "/", isDirectory: true)
+    }
+
+    func selectTarget(_ url: URL, securityScopeRoot: URL? = nil) {
+        scanTargetURL = url
+        if let securityScopeRoot {
+            self.securityScopeRoot = securityScopeRoot
+        }
+    }
+
     private func receiveProgress(_ fraction: Double) {
         progress = fraction
     }
 
     func drillInto(_ item: SpaceMapItem) {
-        guard item.isDirectory else { return }
-        scan(root: item.url)
+        guard item.isDirectory, let index else { return }
+        currentURL = item.url
+        history.append(item.url)
+        selectedPaths = []
+        items = index.children(of: item.url)
     }
 
     func goBack() {
-        guard history.count > 1 else { return }
+        guard history.count > 1, let index else { return }
         history.removeLast()
-        let parent = history.removeLast()
-        scan(root: parent)
+        guard let parent = history.last else { return }
+        currentURL = parent
+        selectedPaths = []
+        items = index.children(of: parent)
     }
 
     func toggle(_ item: SpaceMapItem) {
@@ -163,7 +184,7 @@ final class SpaceMapViewModel: ObservableObject {
             outcome.removedURLs.count,
             outcome.failures.count
         )
-        if let currentURL { scan(root: currentURL) }
+        scan(root: rootURL, securityScopeRoot: activeScopeRoot)
     }
 }
 

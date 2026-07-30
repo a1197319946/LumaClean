@@ -2,12 +2,12 @@ import SwiftUI
 
 struct ItemListView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
-    @EnvironmentObject private var purchases: PurchaseManager
     let title: String
     let categories: [ScanCategory]
     var secondaryHeaderAction: AnyView? = nil
     var itemFilter: (ScanItem) -> Bool = { _ in true }
     var descriptionOverride: String? = nil
+    var hideHeader: Bool = false
     @State private var searchText = ""
     @State private var showConfirmation = false
 
@@ -26,8 +26,10 @@ struct ItemListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            Divider()
+            if !hideHeader {
+                header
+                Divider()
+            }
             if scanModel.phase == .scanning {
                 scanningState
             } else if !scanModel.hasSystemScanAccess {
@@ -40,7 +42,6 @@ struct ItemListView: View {
             if !visibleItems.isEmpty { actionBar }
         }
         .background(Color.lumaCanvas)
-        .searchable(text: $searchText, prompt: AppText.text(.searchResults))
         .accessibilityIdentifier("itemList.\(categories.first?.rawValue ?? "all")")
     }
 
@@ -65,13 +66,18 @@ struct ItemListView: View {
                     .foregroundStyle(.secondary)
                 }
                 let buttonTitleKey: AppTextKey = visibleItems.isEmpty ? .startScan : .scanAgain
-                Button(AppText.text(buttonTitleKey)) {
+                Button {
                     if let module = categories.first?.section.module {
                         scanModel.startModuleScan(module)
                     } else {
                         scanModel.startScan()
                     }
+                } label: {
+                    Text(AppText.text(buttonTitleKey))
+                        .foregroundStyle(.white)
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(LumaStyle.cobalt)
                 .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
                 if let secondaryHeaderAction {
                     secondaryHeaderAction
@@ -94,20 +100,7 @@ struct ItemListView: View {
 
     private var actionBar: some View {
         HStack(spacing: 14) {
-            Menu(AppText.text(.select)) {
-                ForEach(categories) { category in
-                    Button(AppText.format(.allValue, category.title)) {
-                        scanModel.select(
-                            visibleItems.filter { $0.category == category }
-                        )
-                    }
-                    Button(AppText.format(.noneInValue, category.title)) {
-                        scanModel.deselect(
-                            visibleItems.filter { $0.category == category }
-                        )
-                    }
-                }
-            }
+            selectionMenu
             Text(AppText.format(.valueSelectedValue,
                 selectedVisibleItems.count,
                 selectedVisibleItems.reduce(Int64(0)) {
@@ -116,22 +109,14 @@ struct ItemListView: View {
             ))
                 .foregroundStyle(.secondary)
             Spacer()
-            if !purchases.isPro {
-                Text(AppText.format(.freeAllowanceValue, scanModel.freeBytesRemaining.formattedBytes))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
             Button(AppText.text(.moveToTrash)) { showConfirmation = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryActionButtonStyle())
                 .disabled(selectedVisibleItems.isEmpty || scanModel.phase == .cleaning)
                 .accessibilityIdentifier("moveToTrash")
                 .confirmationDialog(AppText.text(.moveSelectedItemsToTrash), isPresented: $showConfirmation, titleVisibility: .visible) {
                     Button(AppText.format(.moveValueItemsToTrash, selectedVisibleItems.count), role: .destructive) {
                         Task {
-                            await scanModel.clean(
-                                selectedVisibleItems,
-                                isPro: purchases.isPro
-                            )
+                            await scanModel.clean(selectedVisibleItems)
                         }
                     }
                     Button(AppText.text(.cancel), role: .cancel) { }
@@ -142,6 +127,82 @@ struct ItemListView: View {
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
         .background(.bar)
+    }
+
+    private var selectionMenu: some View {
+        let hasSelection = !selectedVisibleItems.isEmpty
+
+        return Menu {
+            ForEach(categories) { category in
+                Section {
+                    Button {
+                        scanModel.select(
+                            visibleItems.filter { $0.category == category }
+                        )
+                    } label: {
+                        Label(
+                            AppText.text(.selectAll),
+                            systemImage: "checkmark.circle"
+                        )
+                    }
+                    Button {
+                        scanModel.deselect(
+                            visibleItems.filter { $0.category == category }
+                        )
+                    } label: {
+                        Label(
+                            AppText.text(.deselectAll),
+                            systemImage: "circle"
+                        )
+                    }
+                } header: {
+                    Text(category.title)
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: hasSelection
+                    ? "checkmark.circle.fill"
+                    : "checkmark.circle")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(
+                        hasSelection ? LumaStyle.cobalt : Color.secondary
+                    )
+                Text(AppText.text(.select))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 13)
+            .frame(minWidth: 108, minHeight: 44)
+            .background(
+                hasSelection
+                    ? LumaStyle.cobalt.opacity(0.08)
+                    : Color.lumaSecondarySurface
+            )
+            .clipShape(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .stroke(
+                        hasSelection
+                            ? LumaStyle.cobalt.opacity(0.32)
+                            : Color.lumaDivider.opacity(0.8),
+                        lineWidth: 1
+                    )
+            }
+            .contentShape(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel(AppText.text(.select))
+        .accessibilityIdentifier("selectionMenu")
     }
 
     private var scanningState: some View {
@@ -158,23 +219,28 @@ struct ItemListView: View {
     }
 
     private var emptyPermissionState: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Image(systemName: "lock.badge.clock")
-                .font(.system(size: 44))
+                .font(.system(size: 48))
                 .foregroundStyle(LumaStyle.cobalt)
             Text(AppText.text(.systemScanAccess))
-                .font(.title3.weight(.semibold))
+                .font(.title2.weight(.bold))
             Text(AppText.text(.systemScanAccessRequired))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 520)
-            Button(AppText.text(.grantAccess)) {
+                .frame(maxWidth: 500)
+            Button {
                 scanModel.grantSystemAccessWithoutScanning()
+            } label: {
+                Text(AppText.text(.grantAccess))
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
+            .tint(LumaStyle.cobalt)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, 60)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(32)
     }
 
     private var emptyResultsState: some View {

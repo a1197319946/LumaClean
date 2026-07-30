@@ -6,6 +6,7 @@ struct LumaCleanApp: App {
     @StateObject private var scanModel: ScanViewModel
     @StateObject private var spaceMap = SpaceMapViewModel()
     @StateObject private var purchases = PurchaseManager()
+    @StateObject private var menuBarController: MenuBarCompanionController
 
     init() {
         let defaults = Self.runtimeDefaults
@@ -13,12 +14,19 @@ struct LumaCleanApp: App {
             defaults: defaults,
             languageOverride: Self.testLanguageOverride
         )
+        #if DEBUG
+        if Self.isTestingEnvironment {
+            settings.setMenuBarCompanionVisible(false)
+        }
+        #endif
         _settings = StateObject(wrappedValue: settings)
         _scanModel = StateObject(wrappedValue: ScanViewModel(
-            quota: FreeQuotaStore(defaults: defaults),
             history: HistoryStore(defaults: defaults),
             settings: settings
         ))
+        _menuBarController = StateObject(
+            wrappedValue: MenuBarCompanionController(settings: settings)
+        )
     }
 
     private static var runtimeDefaults: UserDefaults {
@@ -49,27 +57,9 @@ struct LumaCleanApp: App {
     private static var isTestingEnvironment: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("--ui-test-fixture")
-            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         #else
         return false
         #endif
-    }
-
-    private var isMenuBarInserted: Binding<Bool> {
-        Binding(
-            get: {
-                #if DEBUG
-                if Self.isTestingEnvironment { return false }
-                #endif
-                return settings.showMenuBarCompanion
-            },
-            set: { newValue in
-                #if DEBUG
-                guard !Self.isTestingEnvironment else { return }
-                #endif
-                settings.setMenuBarCompanionVisible(newValue)
-            }
-        )
     }
 
     @SceneBuilder
@@ -83,31 +73,22 @@ struct LumaCleanApp: App {
                 .environment(\.locale, settings.language.locale)
                 .preferredColorScheme(settings.preferredColorScheme)
                 .frame(minWidth: 900, minHeight: 480)
+                .onAppear {
+                    menuBarController.activate()
+                }
         }
         .defaultSize(width: 1_280, height: 860)
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(after: .newItem) {
-                Button(AppText.text(.manageSystemScanAccess)) {
-                    scanModel.grantSystemAccessWithoutScanning()
-                }
-                    .keyboardShortcut("o", modifiers: [.command])
-                    .disabled(scanModel.hasSystemScanAccess)
                 Button(AppText.text(.scanAgain)) { scanModel.startScan() }
                     .keyboardShortcut("r", modifiers: [.command])
-                    .disabled(!scanModel.hasSystemScanAccess)
             }
             CommandMenu(AppText.text(.store)) {
                 Button(AppText.text(.restorePurchases)) { Task { await purchases.restore() } }
             }
         }
 
-        MenuBarExtra(isInserted: isMenuBarInserted) {
-            MenuBarCompanionView()
-        } label: {
-            MenuBarCompanionLabelView(settings: settings)
-        }
-        .menuBarExtraStyle(.window)
     }
 }

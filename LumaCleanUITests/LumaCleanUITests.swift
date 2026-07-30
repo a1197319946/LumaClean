@@ -5,15 +5,15 @@ final class LumaCleanUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testSmartScanRunsFiveModulesAndCleansSelectedRecommendations() throws {
+    func testSmartScanRunsSixModulesAndCleansSelectedRecommendations() throws {
         let app = launchApp()
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 30))
 
         app.descendants(matching: .any)["sidebar.smartScan"].firstMatch.click()
         XCTAssertTrue(app.descendants(matching: .any)["smartScan"].waitForExistence(timeout: 5))
-        let headerAction = app.buttons["smartScan.headerAction"].firstMatch
-        XCTAssertTrue(headerAction.waitForExistence(timeout: 5))
-        headerAction.click()
+        let primaryAction = app.buttons["smartScan.primaryAction"].firstMatch
+        XCTAssertTrue(primaryAction.waitForExistence(timeout: 5))
+        primaryAction.click()
         let scanStartedAt = Date()
         waitWithoutPollingApp(for: 2)
         XCTAssertTrue(
@@ -29,7 +29,14 @@ final class LumaCleanUITests: XCTestCase {
         XCTAssertTrue(scanDuration.waitForExistence(timeout: 2))
         let measuredSeconds = Double(scanDuration.value as? String ?? "") ?? .infinity
         XCTAssertLessThan(measuredSeconds, 8, "Smart Scan engine exceeded the 8-second fixture budget")
-        for module in ["cleanup", "security", "startup", "applications", "organizer"] {
+        for module in [
+            "cleanup",
+            "security",
+            "startup",
+            "applications",
+            "updater",
+            "organizer"
+        ] {
             XCTAssertTrue(
                 app.descendants(matching: .any)["smartScan.module.\(module)"].waitForExistence(timeout: 5),
                 "Expected Smart Scan module \(module)"
@@ -44,10 +51,11 @@ final class LumaCleanUITests: XCTestCase {
         confirm.click()
         XCTAssertTrue(app.staticTexts["Cleanup finished"].waitForExistence(timeout: 30))
         app.sheets.buttons["Done"].click()
-
-        app.descendants(matching: .any)["sidebar.activity"].firstMatch.click()
-        XCTAssertTrue(app.staticTexts["Cleanup completed"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Smart Scan completed"].exists)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["smartScan"].waitForExistence(
+                timeout: 5
+            )
+        )
     }
 
     func testAllPrimaryDestinationsOpen() throws {
@@ -60,18 +68,15 @@ final class LumaCleanUITests: XCTestCase {
             ("startup", "startupManager"),
             ("applications", "applications"),
             ("updater", "appUpdater"),
-            ("extensions", "extensions"),
             ("organizer", "fileOrganizer"),
             ("spaceMap", "spaceMap"),
-            ("activity", "activity"),
             ("settings", "languagePicker")
         ]
         for (sidebarKey, identifier) in destinations {
             app.descendants(matching: .any)["sidebar.\(sidebarKey)"].firstMatch.click()
-            if sidebarKey == "settings" || sidebarKey == "activity" {
-                let title = sidebarKey == "settings" ? "Language" : "Activity"
+            if sidebarKey == "settings" {
                 XCTAssertTrue(
-                    app.staticTexts[title].waitForExistence(timeout: 5),
+                    app.staticTexts["Language"].waitForExistence(timeout: 5),
                     "Expected destination \(sidebarKey)"
                 )
             } else {

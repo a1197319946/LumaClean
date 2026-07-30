@@ -14,10 +14,8 @@ struct SidebarView: View {
                 .padding(.bottom, 20)
 
             List(selection: $selection) {
-                Section(AppText.text(.overview)) {
-                    sidebarRow(.overview)
-                    sidebarRow(.smartScan)
-                }
+                sidebarRow(.smartScan)
+
                 Section(AppText.text(.cleanupReview)) {
                     sidebarRow(.cleanupCenter)
                     sidebarRow(.security)
@@ -25,13 +23,9 @@ struct SidebarView: View {
                     sidebarRow(.applications)
                     sidebarRow(.organizer)
                     sidebarRow(.updater)
-                    sidebarRow(.extensions)
                 }
                 Section(AppText.text(.storage)) {
                     sidebarRow(.spaceMap)
-                }
-                Section(AppText.text(.library)) {
-                    sidebarRow(.activity)
                 }
             }
             .listStyle(.sidebar)

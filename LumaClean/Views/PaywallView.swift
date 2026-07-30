@@ -20,10 +20,10 @@ struct PaywallView: View {
                 Text(
                     purchases.isPro
                         ? AppText.text(.lumacleanProIsActive)
-                        : AppText.text(.cleanWithoutLimits)
+                        : AppText.text(.reviewWithProTools)
                 )
                     .font(.system(size: 38, weight: .bold, design: .rounded))
-                Text(AppText.text(.unlimitedCleanupSmartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates))
+                Text(AppText.text(.smartDuplicateSelectionAppReviewProtectedItemsAndFutureCategoryUpdates))
                     .font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .frame(maxWidth: 590)
 

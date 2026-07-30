@@ -21,17 +21,15 @@ struct AppUpdaterView: View {
         }
         .accessibilityIdentifier("appUpdater")
         .task {
-            if scanModel.hasSystemScanAccess {
-                await scanApps()
-            }
+            apps = await AppUpdaterService.shared.cachedResults()
         }
     }
 
     private var headerBar: some View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
-                Text(AppText.text(.softwareUpdater))
-                    .font(.largeTitle.bold())
+                Text(AppText.text(.softwareUpdate))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
                 Text(AppText.text(.scanForOutdatedApplications))
                     .foregroundStyle(.secondary)
             }
@@ -41,27 +39,40 @@ struct AppUpdaterView: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
-            Button(AppText.text(.checkForUpdates)) {
+            Button {
                 Task { await scanApps() }
+            } label: {
+                Text(AppText.text(.checkForUpdates))
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
+            .tint(LumaStyle.cobalt)
             .disabled(!scanModel.hasSystemScanAccess || isScanning)
         }
-        .padding(24)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 28)
     }
 
     private var permissionState: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Image(systemName: "lock.badge.clock")
-                .font(.system(size: 44))
+                .font(.system(size: 48))
                 .foregroundStyle(LumaStyle.cobalt)
+            Text(AppText.text(.systemScanAccess))
+                .font(.title2.weight(.bold))
             Text(AppText.text(.systemScanAccessRequired))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button(AppText.text(.grantAccess)) {
+                .frame(maxWidth: 500)
+            Button {
                 scanModel.grantSystemAccessWithoutScanning()
+            } label: {
+                Text(AppText.text(.grantAccess))
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
+            .tint(LumaStyle.cobalt)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
@@ -82,7 +93,7 @@ struct AppUpdaterView: View {
             Image(systemName: "app.badge")
                 .font(.system(size: 48))
                 .foregroundStyle(LumaStyle.cobalt)
-            Text(AppText.text(.chooseAFolderContainingApplicationsOrGrantAccessToYourApplicationsFolder))
+            Text(AppText.text(.noSoftwareUpdateCacheRunACheckWhenYouAreReady))
                 .font(.headline)
                 .multilineTextAlignment(.center)
         }
@@ -90,12 +101,26 @@ struct AppUpdaterView: View {
         .padding(32)
     }
 
+    private var sortedApps: [AppUpdateInfo] {
+        apps.sorted { app1, app2 in
+            let available1 = app1.updateStatus == .updateAvailable ? 0 : 1
+            let available2 = app2.updateStatus == .updateAvailable ? 0 : 1
+            if available1 != available2 {
+                return available1 < available2
+            }
+            return app1.appName < app2.appName
+        }
+    }
+
     private var appList: some View {
-        List(apps) { app in
+        List(sortedApps) { app in
             HStack(spacing: 16) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: app.appURL.path))
                     .resizable()
-                    .frame(width: 32, height: 32)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 36, height: 36)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.appName)
                         .font(.headline)
@@ -104,45 +129,56 @@ struct AppUpdaterView: View {
                         app.currentVersion ?? AppText.text(.unknown),
                         app.size.formattedBytes
                     ))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
-                switch app.updateStatus {
-                case .updateAvailable:
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(AppText.format(
-                            .versionValue,
-                            app.latestVersion ?? AppText.text(.unknown)
-                        ))
+
+                Spacer()
+
+                HStack(spacing: 12) {
+                    switch app.updateStatus {
+                    case .updateAvailable:
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(AppText.format(
+                                .versionValue,
+                                app.latestVersion ?? AppText.text(.unknown)
+                            ))
                             .font(.caption.weight(.bold))
                             .foregroundStyle(LumaStyle.cobalt)
-                        Text(AppText.text(.newVersionAvailable))
-                            .font(.caption2)
+                            Text(AppText.text(.newVersionAvailable))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                        Button {
+                            performAppUpdate(for: app)
+                        } label: {
+                            Text(AppText.text(.update))
+                                .foregroundStyle(.white)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(LumaStyle.cobalt)
+                        .controlSize(.small)
+
+                    case .upToDate:
+                        Text(AppText.text(.upToDate))
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(LumaStyle.jade)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(LumaStyle.jade.opacity(0.12), in: Capsule())
+
+                    case .unavailable:
+                        Text(AppText.text(.updateInformationUnavailable))
+                            .font(.caption.weight(.medium))
                             .foregroundStyle(.secondary)
+                            .help(AppText.text(.macAppStoreUpdateInformationIsUnavailableForThisApplication))
                     }
-                    Button(AppText.text(.update)) {
-                        NSWorkspace.shared.open(app.appURL)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-                case .upToDate:
-                    Text(AppText.text(.upToDate))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(LumaStyle.jade)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(LumaStyle.jade.opacity(0.12))
-                        .clipShape(Capsule())
-                case .unavailable:
-                    Text(AppText.text(.updateInformationUnavailable))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .help(AppText.text(.macAppStoreUpdateInformationIsUnavailableForThisApplication))
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
         }
-        .listStyle(.sidebar)
+        .listStyle(.inset)
     }
 
     private func scanApps() async {
@@ -164,6 +200,16 @@ struct AppUpdaterView: View {
             self.apps = results
             self.scanDuration = Date().timeIntervalSince(startedAt)
             self.isScanning = false
+        }
+    }
+
+    private func performAppUpdate(for app: AppUpdateInfo) {
+        if let storeURL = app.appStoreURL {
+            NSWorkspace.shared.open(storeURL)
+        } else if let macAppStoreUpdates = URL(string: "macappstore://showUpdatesPage") {
+            NSWorkspace.shared.open(macAppStoreUpdates)
+        } else {
+            NSWorkspace.shared.open(app.appURL)
         }
     }
 }

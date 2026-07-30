@@ -44,14 +44,12 @@ struct SpaceMapView: View {
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
+                locationMenu
                 Button(AppText.text(.startSpaceMapScan)) {
                     startDefaultScan()
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(spaceMap.phase == .scanning)
-                Button(AppText.text(.changeFolder)) {
-                    spaceMap.chooseFolder()
-                }
+                .tint(LumaStyle.cobalt)
                 .disabled(spaceMap.phase == .scanning)
             }
             Text(spaceMap.currentURL?.path(percentEncoded: false) ?? AppText.text(.macintoshHd))
@@ -62,6 +60,39 @@ struct SpaceMapView: View {
         }
         .padding(.horizontal, 36)
         .padding(.vertical, 28)
+    }
+
+    private var locationMenu: some View {
+        Menu {
+            Button {
+                spaceMap.selectStartupDisk()
+            } label: {
+                Label(AppText.text(.macintoshHd), systemImage: "internaldrive.fill")
+            }
+            Divider()
+            Button {
+                spaceMap.chooseFolder()
+            } label: {
+                Label(AppText.text(.chooseAFolderToScan), systemImage: "folder.fill")
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: spaceMap.scanTargetURL.path == "/"
+                    ? "internaldrive.fill"
+                    : "folder.fill")
+                Text(spaceMap.scanTargetURL.path == "/"
+                    ? AppText.text(.macintoshHd)
+                    : spaceMap.scanTargetURL.lastPathComponent)
+                    .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(minWidth: 150, alignment: .leading)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .disabled(spaceMap.phase == .scanning)
     }
 
     @ViewBuilder
@@ -77,7 +108,10 @@ struct SpaceMapView: View {
                     startDefaultScan()
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(LumaStyle.cobalt)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 48)
         case .scanning:
             VStack(spacing: 16) {
                 ProgressView(value: spaceMap.progress)
@@ -88,18 +122,23 @@ struct SpaceMapView: View {
                     .foregroundStyle(.secondary)
                 Button(AppText.text(.cancel)) { spaceMap.cancel() }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 60)
         case .failed(let message):
             ContentUnavailableView(AppText.text(.spaceMapCouldNotReadThisFolder),
                 systemImage: "exclamationmark.triangle",
                 description: Text(message)
             )
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 48)
         case .complete:
             if spaceMap.items.isEmpty {
                 ContentUnavailableView(AppText.text(.thisFolderIsEmpty),
                     systemImage: "folder",
                     description: Text(AppText.text(.thereAreNoVisibleOrHiddenItemsToMap))
                 )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, 48)
             } else {
                 results
             }
@@ -138,7 +177,8 @@ struct SpaceMapView: View {
                 .padding(.vertical, 7)
             }
             .listStyle(.inset)
-            .frame(minWidth: 430)
+            .scrollContentBackground(.hidden)
+            .frame(minWidth: 460, idealWidth: 520)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -164,7 +204,7 @@ struct SpaceMapView: View {
                 }
                 .padding(28)
             }
-            .frame(minWidth: 320)
+            .frame(minWidth: 280, idealWidth: 320, maxWidth: 360)
         }
     }
 
@@ -177,7 +217,8 @@ struct SpaceMapView: View {
             .foregroundStyle(.secondary)
             Spacer()
             Button(AppText.text(.moveToTrash)) { confirmCleanup = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(PrimaryActionButtonStyle())
+                .disabled(spaceMap.selectedItems.isEmpty)
                 .confirmationDialog(AppText.text(.moveSelectedSpaceMapItemsToTrash),
                     isPresented: $confirmCleanup,
                     titleVisibility: .visible
@@ -201,18 +242,32 @@ struct SpaceMapView: View {
     }
 
     private func startDefaultScan() {
-        if let target = spaceMap.currentURL {
-            spaceMap.scan(root: target)
-        } else if let homeURL = scanModel.homeURL {
+        let target = spaceMap.scanTargetURL
+        if target.path == "/" {
+            if !scanModel.hasSystemScanAccess {
+                scanModel.grantSystemAccessWithoutScanning()
+            }
+            if let startupDiskURL = scanModel.startupDiskURL {
+                spaceMap.selectTarget(
+                    startupDiskURL,
+                    securityScopeRoot: startupDiskURL
+                )
+                spaceMap.scan(
+                    root: startupDiskURL,
+                    securityScopeRoot: startupDiskURL,
+                    knownRestrictedItems: scanModel.items.filter {
+                        FastDirectorySizer.isPrivacyRestrictedContainerData($0.url)
+                    }
+                )
+            }
+        } else {
             spaceMap.scan(
-                root: homeURL,
-                securityScopeRoot: homeURL,
+                root: target,
                 knownRestrictedItems: scanModel.items.filter {
-                    FastDirectorySizer.isPrivacyRestrictedContainerData($0.url)
+                    CleanupPathPolicy.isSameOrDescendant($0.url, of: target)
+                        && FastDirectorySizer.isPrivacyRestrictedContainerData($0.url)
                 }
             )
-        } else {
-            scanModel.grantSystemAccessWithoutScanning()
         }
     }
 }

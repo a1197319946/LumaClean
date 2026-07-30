@@ -3,7 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
     @EnvironmentObject private var spaceMap: SpaceMapViewModel
-    @State private var selection: AppSection? = .overview
+    @State private var selection: AppSection? = .smartScan
     @State private var didBootstrap = false
 
     var body: some View {
@@ -58,9 +58,7 @@ struct RootView: View {
 
     @ViewBuilder
     private var destination: some View {
-        switch selection ?? .overview {
-        case .overview:
-            OverviewView { selection = .smartScan }
+        switch selection ?? .smartScan {
         case .smartScan:
             SmartScanView { selection = $0 }
         case .cleanupCenter:
@@ -68,7 +66,8 @@ struct RootView: View {
         case .security:
             ItemListView(
                 title: AppText.text(.securityReview),
-                categories: ScanCategory.allCases.filter { $0.section == .security }
+                categories: ScanCategory.allCases.filter { $0.section == .security },
+                descriptionOverride: AppText.text(.downloadsExtensionsAndLocalPrivacyData)
             )
         case .startup:
             StartupManagerView()
@@ -76,14 +75,10 @@ struct RootView: View {
             ApplicationManagementView()
         case .updater:
             AppUpdaterView()
-        case .extensions:
-            ExtensionsView()
         case .organizer:
             FileOrganizerView()
         case .spaceMap:
             SpaceMapView()
-        case .activity:
-            HistoryView()
         case .upgrade:
             PaywallView()
         case .settings:

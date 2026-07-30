@@ -1,12 +1,12 @@
 import Foundation
 
-enum AppUpdateStatus: Sendable, Hashable {
+enum AppUpdateStatus: String, Codable, Sendable, Hashable {
     case updateAvailable
     case upToDate
     case unavailable
 }
 
-struct AppUpdateInfo: Identifiable, Sendable, Hashable {
+struct AppUpdateInfo: Identifiable, Codable, Sendable, Hashable {
     let id: String
     let appName: String
     let bundleIdentifier: String?
@@ -15,6 +15,7 @@ struct AppUpdateInfo: Identifiable, Sendable, Hashable {
     let latestVersion: String?
     let updateStatus: AppUpdateStatus
     let size: Int64
+    let appStoreURL: URL?
 
     var isUpdateAvailable: Bool { updateStatus == .updateAvailable }
 }
@@ -33,15 +34,34 @@ actor AppUpdaterService {
     private let fileManager: FileManager
     private let session: URLSession
     private let maxConcurrentOperations: Int
+    private let defaults: UserDefaults
+    private let cacheKey = "appUpdaterResultsV1"
+    private var memoryCache: [AppUpdateInfo]?
 
     init(
         fileManager: FileManager = .default,
         session: URLSession = .shared,
-        maxConcurrentOperations: Int = 6
+        maxConcurrentOperations: Int = 6,
+        defaults: UserDefaults = .standard
     ) {
         self.fileManager = fileManager
         self.session = session
         self.maxConcurrentOperations = max(1, maxConcurrentOperations)
+        self.defaults = defaults
+    }
+
+    func cachedResults() -> [AppUpdateInfo] {
+        if let memoryCache { return memoryCache }
+        guard let data = defaults.data(forKey: cacheKey),
+              let cached = try? JSONDecoder().decode(
+                  [AppUpdateInfo].self,
+                  from: data
+              ) else {
+            memoryCache = []
+            return []
+        }
+        memoryCache = cached
+        return cached
     }
 
     func scanInstalledApps(
@@ -74,10 +94,11 @@ actor AppUpdaterService {
                 return app.bundleIdentifier
             }
             : []
-        let latestVersions = await fetchLatestVersions(for: storeBundleIDs)
+        let latestDetails = await fetchLatestVersions(for: storeBundleIDs)
 
-        return installedApps.map { app in
-            let latest = app.bundleIdentifier.flatMap { latestVersions[$0] }
+        let results: [AppUpdateInfo] = installedApps.map { app in
+            let details = app.bundleIdentifier.flatMap { latestDetails[$0] }
+            let latest = details?.version
             let status: AppUpdateStatus
             if let current = app.version, let latest {
                 status = Self.isVersion(current, olderThan: latest) ? .updateAvailable : .upToDate
@@ -93,10 +114,18 @@ actor AppUpdaterService {
                 currentVersion: app.version,
                 latestVersion: latest,
                 updateStatus: status,
-                size: sizes[app.url.standardizedFileURL.path] ?? 0
+                size: sizes[app.url.standardizedFileURL.path] ?? 0,
+                appStoreURL: details?.appStoreURL
             )
         }
         .sorted { $0.appName.localizedStandardCompare($1.appName) == .orderedAscending }
+        if checkForUpdates {
+            memoryCache = results
+            if let data = try? JSONEncoder().encode(results) {
+                defaults.set(data, forKey: cacheKey)
+            }
+        }
+        return results
     }
 
     private func discoverApplicationURLs(within root: URL) -> [URL] {
@@ -176,13 +205,18 @@ actor AppUpdaterService {
         return result
     }
 
-    private func fetchLatestVersions(for bundleIDs: [String]) async -> [String: String] {
+    struct AppStoreDetails: Sendable {
+        let version: String
+        let appStoreURL: URL?
+    }
+
+    private func fetchLatestVersions(for bundleIDs: [String]) async -> [String: AppStoreDetails] {
         let uniqueIDs = Array(Set(bundleIDs))
         let operationLimit = min(maxConcurrentOperations, uniqueIDs.count)
         var nextIndex = 0
-        var result: [String: String] = [:]
+        var result: [String: AppStoreDetails] = [:]
 
-        await withTaskGroup(of: (String, String?).self) { group in
+        await withTaskGroup(of: (String, AppStoreDetails?).self) { group in
             while nextIndex < operationLimit {
                 let bundleID = uniqueIDs[nextIndex]
                 group.addTask {
@@ -190,8 +224,8 @@ actor AppUpdaterService {
                 }
                 nextIndex += 1
             }
-            while let (bundleID, version) = await group.next() {
-                if let version { result[bundleID] = version }
+            while let (bundleID, details) = await group.next() {
+                if let details { result[bundleID] = details }
                 if nextIndex < uniqueIDs.count {
                     let bundleID = uniqueIDs[nextIndex]
                     group.addTask {
@@ -207,7 +241,7 @@ actor AppUpdaterService {
     private nonisolated static func fetchLatestVersion(
         bundleID: String,
         session: URLSession
-    ) async -> String? {
+    ) async -> AppStoreDetails? {
         var components = URLComponents(string: "https://itunes.apple.com/lookup")
         components?.queryItems = [
             URLQueryItem(name: "bundleId", value: bundleID),
@@ -221,10 +255,17 @@ actor AppUpdaterService {
             let (data, response) = try await session.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200,
                   let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let results = payload["results"] as? [[String: Any]] else {
+                  let results = payload["results"] as? [[String: Any]],
+                  let matching = results.first(where: { ($0["bundleId"] as? String) == bundleID }),
+                  let version = matching["version"] as? String else {
                 return nil
             }
-            return results.first(where: { ($0["bundleId"] as? String) == bundleID })?["version"] as? String
+            var storeURL: URL? = nil
+            if let trackUrlString = matching["trackViewUrl"] as? String {
+                let macAppStoreString = trackUrlString.replacingOccurrences(of: "https://", with: "macappstore://")
+                storeURL = URL(string: macAppStoreString) ?? URL(string: trackUrlString)
+            }
+            return AppStoreDetails(version: version, appStoreURL: storeURL)
         } catch {
             return nil
         }

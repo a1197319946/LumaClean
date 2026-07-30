@@ -85,7 +85,7 @@ enum ScanCategory: String, Codable, CaseIterable, Identifiable {
         case .appLeftovers: return .supportFilesAssociatedWithRemovedApplications
         case .applicationBundles: return .installedAppBundlesAndTheirStorageFootprint
         case .largeFiles: return .personalFilesLargeEnoughToReviewIndividually
-        case .oldFiles: return .filesNotChangedForAtLeastSixMonths
+        case .oldFiles: return .filesNotOpenedForAtLeastSixMonths
         case .duplicateFiles: return .byteForByteIdenticalFilesWithOneCopyProtected
         case .similarImages: return .visuallySimilarImagesFoundUsingOnDeviceAnalysis
         case .dockerData: return .dockerVirtualMachineAndContainerDataManageItInDockerDesktop
@@ -161,6 +161,7 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
     case security
     case startup
     case applications
+    case updater
     case organizer
 
     var id: String { rawValue }
@@ -171,6 +172,7 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
         case .security: return AppText.text(.security)
         case .startup: return AppText.text(.performance)
         case .applications: return AppText.text(.applications)
+        case .updater: return AppText.text(.appUpdater)
         case .organizer: return AppText.text(.fileClutter)
         }
     }
@@ -181,6 +183,7 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
         case .security: return "checkmark.shield"
         case .startup: return "bolt"
         case .applications: return "app.badge"
+        case .updater: return "arrow.triangle.2.circlepath"
         case .organizer: return "square.grid.2x2"
         }
     }
@@ -191,6 +194,7 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
         case .security: return .security
         case .startup: return .startup
         case .applications: return .applications
+        case .updater: return .updater
         case .organizer: return .organizer
         }
     }
@@ -249,6 +253,7 @@ struct ScanItem: Identifiable, Codable, Hashable, Sendable {
     let url: URL
     let size: Int64
     let modifiedAt: Date?
+    let lastAccessedAt: Date?
     let category: ScanCategory
     let safety: SafetyLevel
     private let customReason: String?
@@ -260,6 +265,7 @@ struct ScanItem: Identifiable, Codable, Hashable, Sendable {
         url: URL,
         size: Int64,
         modifiedAt: Date?,
+        lastAccessedAt: Date? = nil,
         category: ScanCategory,
         safety: SafetyLevel,
         reason: String,
@@ -269,6 +275,7 @@ struct ScanItem: Identifiable, Codable, Hashable, Sendable {
         self.url = url
         self.size = size
         self.modifiedAt = modifiedAt
+        self.lastAccessedAt = lastAccessedAt
         self.category = category
         self.safety = safety
         self.customReason = reason
@@ -281,6 +288,7 @@ struct ScanItem: Identifiable, Codable, Hashable, Sendable {
         url: URL,
         size: Int64,
         modifiedAt: Date?,
+        lastAccessedAt: Date? = nil,
         category: ScanCategory,
         safety: SafetyLevel,
         reasonKey: AppTextKey,
@@ -290,6 +298,7 @@ struct ScanItem: Identifiable, Codable, Hashable, Sendable {
         self.url = url
         self.size = size
         self.modifiedAt = modifiedAt
+        self.lastAccessedAt = lastAccessedAt
         self.category = category
         self.safety = safety
         self.customReason = nil

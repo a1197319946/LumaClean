@@ -26,14 +26,24 @@ enum FastDirectorySizer {
         let firstChildName: String?
     }
 
-    static func measure(at root: URL) throws -> Measurement {
-        let measurements = try walk(root: root, aggregatesChildren: false)
+    static func measure(
+        at root: URL,
+        allowingContainerTraversal: Bool = false
+    ) throws -> Measurement {
+        let measurements = try walk(
+            root: root,
+            aggregatesChildren: false,
+            allowingContainerTraversal: allowingContainerTraversal
+        )
         let measurement = measurements[""]
             ?? Measurement(allocatedBytes: 0, fileCount: 0)
         guard measurement.allocatedBytes == 0 else {
             return measurement
         }
-        let fallback = try logicalSizeMeasurement(at: root)
+        let fallback = try logicalSizeMeasurement(
+            at: root,
+            allowingContainerTraversal: allowingContainerTraversal
+        )
         return fallback.fileCount > 0 ? fallback : measurement
     }
 
@@ -43,7 +53,11 @@ enum FastDirectorySizer {
 
     static func measureChildren(at root: URL) throws -> [ChildMeasurement] {
         let root = root.standardizedFileURL
-        return try walk(root: root, aggregatesChildren: true).map { childName, measurement in
+        return try walk(
+            root: root,
+            aggregatesChildren: true,
+            allowingContainerTraversal: false
+        ).map { childName, measurement in
             ChildMeasurement(
                 url: root.appending(path: childName),
                 allocatedBytes: max(0, measurement.allocatedBytes),
@@ -114,7 +128,8 @@ enum FastDirectorySizer {
 
     private static func walk(
         root: URL,
-        aggregatesChildren: Bool
+        aggregatesChildren: Bool,
+        allowingContainerTraversal: Bool
     ) throws -> [String: Measurement] {
         try Task.checkCancellation()
         var attributes = bulkAttributeList()
@@ -148,7 +163,8 @@ enum FastDirectorySizer {
                         path: entry.name,
                         directoryHint: .isDirectory
                     )
-                    guard !isPrivacyRestrictedContainerData(childURL) else {
+                    guard allowingContainerTraversal
+                            || !isPrivacyRestrictedContainerData(childURL) else {
                         continue
                     }
                     pending.append(PendingDirectory(
@@ -175,7 +191,8 @@ enum FastDirectorySizer {
     }
 
     private static func logicalSizeMeasurement(
-        at root: URL
+        at root: URL,
+        allowingContainerTraversal: Bool
     ) throws -> Measurement {
         let keys: Set<URLResourceKey> = [
             .isDirectoryKey,
@@ -195,7 +212,8 @@ enum FastDirectorySizer {
         var fileCount = 0
         while let url = enumerator.nextObject() as? URL {
             try Task.checkCancellation()
-            if isPrivacyRestrictedContainerData(url) {
+            if !allowingContainerTraversal
+                && isPrivacyRestrictedContainerData(url) {
                 enumerator.skipDescendants()
                 continue
             }
@@ -366,6 +384,7 @@ actor FileScanService {
         let url: URL
         let size: Int64
         let modifiedAt: Date?
+        let lastAccessedAt: Date?
         let isApplication: Bool
         let fileCount: Int
 
@@ -373,12 +392,14 @@ actor FileScanService {
             url: URL,
             size: Int64,
             modifiedAt: Date?,
+            lastAccessedAt: Date? = nil,
             isApplication: Bool,
             fileCount: Int = 1
         ) {
             self.url = url
             self.size = size
             self.modifiedAt = modifiedAt
+            self.lastAccessedAt = lastAccessedAt
             self.isApplication = isApplication
             self.fileCount = max(1, fileCount)
         }
@@ -551,6 +572,7 @@ actor FileScanService {
         case .security: return .security
         case .startup: return .startup
         case .applications: return .applications
+        case .updater: return .discovering
         case .organizer: return .comparingDuplicates
         }
     }
@@ -588,6 +610,7 @@ actor FileScanService {
             .fileSizeKey,
             .totalFileAllocatedSizeKey,
             .contentModificationDateKey,
+            .contentAccessDateKey,
             .isSymbolicLinkKey
         ]
         let keySet = Set(keys)
@@ -607,7 +630,10 @@ actor FileScanService {
         for target in scanTargets {
             try Task.checkCancellation()
             if shouldAggregateTarget(target),
-               let aggregate = try? Self.measureRecord(at: target) {
+               let aggregate = try? Self.measureRecord(
+                   at: target,
+                   allowingContainerTraversal: isChatDynamicTarget(target)
+               ) {
                 records.append(aggregate)
                 visited += aggregate.fileCount
                 await progress(ScanProgressStatus(
@@ -657,7 +683,10 @@ actor FileScanService {
                 if values.isDirectory == true,
                    shouldAggregateDirectory(url, within: target) {
                     enumerator.skipDescendants()
-                    if let aggregate = try? Self.measureRecord(at: url) {
+                    if let aggregate = try? Self.measureRecord(
+                        at: url,
+                        allowingContainerTraversal: isChatDynamicTarget(target)
+                    ) {
                         records.append(aggregate)
                         visited += aggregate.fileCount
                     }
@@ -838,6 +867,30 @@ actor FileScanService {
         await moduleProgress(.completed(.applications, items: applicationModuleItems))
 
         await moduleProgress(.started(
+            .updater,
+            fileName: root.lastPathComponent,
+            containerPath: root.path(percentEncoded: false)
+        ))
+        let updateInfos = await AppUpdaterService.shared.scanInstalledApps(
+            within: applicationSearchRoots(within: [root]),
+            checkForUpdates: true
+        )
+        let pendingUpdates = updateInfos.filter { $0.isUpdateAvailable }
+        let targetApps = pendingUpdates.isEmpty ? updateInfos : pendingUpdates
+        let updaterItems = targetApps.map { app in
+            ScanItem(
+                url: app.appURL,
+                size: app.size,
+                modifiedAt: nil,
+                category: .appUpdaterCache,
+                safety: .review,
+                reasonKey: .softwareUpdater
+            )
+        }
+        items.append(contentsOf: updaterItems)
+        await moduleProgress(.completed(.updater, items: updaterItems))
+
+        await moduleProgress(.started(
             .organizer,
             fileName: root.lastPathComponent,
             containerPath: root.path(percentEncoded: false)
@@ -951,6 +1004,31 @@ actor FileScanService {
                 progress: progress
             )
             await moduleProgress(.completed(.organizer, items: items))
+            return items
+        }
+        if module == .updater {
+            await moduleProgress(.started(
+                .updater,
+                fileName: AppText.text(.appUpdater),
+                containerPath: primaryRoot.path(percentEncoded: false)
+            ))
+            let updateInfos = await AppUpdaterService.shared.scanInstalledApps(
+                within: applicationSearchRoots(within: scanRoots),
+                checkForUpdates: true
+            )
+            let pendingUpdates = updateInfos.filter { $0.isUpdateAvailable }
+            let targetApps = pendingUpdates.isEmpty ? updateInfos : pendingUpdates
+            let items = targetApps.map { app in
+                ScanItem(
+                    url: app.appURL,
+                    size: app.size,
+                    modifiedAt: nil,
+                    category: .appUpdaterCache,
+                    safety: .review,
+                    reasonKey: .softwareUpdater
+                )
+            }
+            await moduleProgress(.completed(.updater, items: items))
             return items
         }
         guard module == .applications else {
@@ -1077,6 +1155,26 @@ actor FileScanService {
             await moduleProgress(.completed(module, items: items))
             return items
 
+        case .updater:
+            let updateInfos = await AppUpdaterService.shared.scanInstalledApps(
+                within: applicationSearchRoots(within: [root]),
+                checkForUpdates: true
+            )
+            let pendingUpdates = updateInfos.filter { $0.isUpdateAvailable }
+            let targetApps = pendingUpdates.isEmpty ? updateInfos : pendingUpdates
+            let items = targetApps.map { app in
+                ScanItem(
+                    url: app.appURL,
+                    size: app.size,
+                    modifiedAt: nil,
+                    category: .appUpdaterCache,
+                    safety: .review,
+                    reasonKey: .softwareUpdater
+                )
+            }
+            await moduleProgress(.completed(module, items: items))
+            return items
+
         case .organizer:
             let records = try await discoverRegularRecords(root: root)
             let items = try await buildOrganizerItems(
@@ -1141,6 +1239,57 @@ actor FileScanService {
         return personalFolders.isEmpty ? [primaryRoot] : personalFolders
     }
 
+    private func applicationSearchRoots(within authorizedRoots: [URL]) -> [URL] {
+        var roots: [URL] = []
+        for authorizedRoot in authorizedRoots {
+            let normalizedRoot = authorizedRoot.standardizedFileURL
+            if normalizedRoot.pathExtension.lowercased() == "app"
+                || normalizedRoot.lastPathComponent.lowercased() == "applications" {
+                roots.append(normalizedRoot)
+                continue
+            }
+
+            let systemApplications = URL(
+                fileURLWithPath: "/Applications",
+                isDirectory: true
+            )
+            if CleanupPathPolicy.isSameOrDescendant(
+                systemApplications,
+                of: normalizedRoot
+            ) {
+                roots.append(systemApplications)
+            }
+
+            let userApplications = homeDirectory.appending(
+                path: "Applications",
+                directoryHint: .isDirectory
+            )
+            if CleanupPathPolicy.isSameOrDescendant(
+                userApplications,
+                of: normalizedRoot
+            ) {
+                roots.append(userApplications)
+            }
+
+            let nestedApplications = normalizedRoot.appending(
+                path: "Applications",
+                directoryHint: .isDirectory
+            )
+            if nestedApplications.standardizedFileURL != systemApplications.standardizedFileURL,
+               nestedApplications.standardizedFileURL != userApplications.standardizedFileURL {
+                roots.append(nestedApplications)
+            }
+        }
+
+        return Array(Dictionary(
+            roots
+                .map(\.standardizedFileURL)
+                .filter { fileManager.isReadableFile(atPath: $0.path) }
+                .map { ($0.path, $0) },
+            uniquingKeysWith: { first, _ in first }
+        ).values).sorted { $0.path < $1.path }
+    }
+
     nonisolated func deduplicatedItems(_ items: [ScanItem]) -> [ScanItem] {
         var seen = Set<String>()
         return items
@@ -1161,6 +1310,7 @@ actor FileScanService {
             .fileAllocatedSizeKey,
             .totalFileAllocatedSizeKey,
             .contentModificationDateKey,
+            .contentAccessDateKey,
             .isSymbolicLinkKey
         ]
         let keySet = Set(keys)
@@ -1188,6 +1338,7 @@ actor FileScanService {
                 url: url,
                 size: max(0, Int64(allocatedSize)),
                 modifiedAt: values.contentModificationDate,
+                lastAccessedAt: values.contentAccessDate,
                 isApplication: false
             ))
             visited += 1
@@ -1203,6 +1354,7 @@ actor FileScanService {
             .fileAllocatedSizeKey,
             .totalFileAllocatedSizeKey,
             .contentModificationDateKey,
+            .contentAccessDateKey,
             .isSymbolicLinkKey
         ]
         let keySet = Set(keys)
@@ -1263,6 +1415,7 @@ actor FileScanService {
                 url: url,
                 size: max(0, size),
                 modifiedAt: values?.contentModificationDate,
+                lastAccessedAt: values?.contentAccessDate,
                 isApplication: false
             ))
             visited += 1
@@ -1509,18 +1662,30 @@ actor FileScanService {
             }
             : cachedBrowserTargets
         )
-        urlsToMeasure.removeAll(where: isProtectedApplicationDataTarget)
+        urlsToMeasure.removeAll(where: { isProtectedApplicationDataTarget($0) && !fileManager.isReadableFile(atPath: $0.path) })
 
         var records = protectedDynamicFallbackRecords(
             from: knownDynamicItems,
             within: root
         )
         records.append(contentsOf: try await measuredChildrenRecords(
-            for: aggregateChildrenRoots
+            for: aggregateChildrenRoots,
+            progress: { url, completed, total in
+                await progress(
+                    FileRecord(
+                        url: url,
+                        size: 0,
+                        modifiedAt: nil,
+                        isApplication: false
+                    ),
+                    completed,
+                    total
+                )
+            }
         ))
         records.append(contentsOf: try await measuredRecords(
             for: urlsToMeasure,
-            progress: { _, _, _ in }
+            progress: progress
         ))
         let discoveredFileCount = records.reduce(0) { $0 + $1.fileCount }
         let progressCheckpoints = Set([
@@ -1550,7 +1715,14 @@ actor FileScanService {
         return nonEmptyRecords.sorted { $0.size > $1.size }
     }
 
-    private func measuredChildrenRecords(for roots: [URL]) async throws -> [FileRecord] {
+    private func measuredChildrenRecords(
+        for roots: [URL],
+        progress: @escaping @Sendable (
+            _ url: URL,
+            _ completed: Int,
+            _ total: Int
+        ) async -> Void
+    ) async throws -> [FileRecord] {
         let uniqueRoots = Dictionary(
             roots.map { ($0.standardizedFileURL.path, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -1562,21 +1734,29 @@ actor FileScanService {
             uniqueRoots.count
         )
         var nextIndex = 0
+        var completed = 0
         var records: [FileRecord] = []
 
-        try await withThrowingTaskGroup(of: [FastDirectorySizer.ChildMeasurement].self) { group in
+        try await withThrowingTaskGroup(
+            of: (URL, [FastDirectorySizer.ChildMeasurement]).self
+        ) { group in
             while nextIndex < operationLimit {
                 let root = uniqueRoots[nextIndex]
                 group.addTask(priority: .utility) {
-                    return try FastDirectorySizer.measureChildrenWithFallback(
-                        at: root
+                    (
+                        root,
+                        try FastDirectorySizer.measureChildrenWithFallback(
+                            at: root
+                        )
                     )
                 }
                 nextIndex += 1
             }
 
-            while let measurements = try await group.next() {
+            while let (root, measurements) = try await group.next() {
                 try Task.checkCancellation()
+                completed += 1
+                await progress(root, completed, uniqueRoots.count)
                 records.append(contentsOf: measurements.map {
                     FileRecord(
                         url: $0.url,
@@ -1589,7 +1769,10 @@ actor FileScanService {
                 if nextIndex < uniqueRoots.count {
                     let root = uniqueRoots[nextIndex]
                     group.addTask(priority: .utility) {
-                        return try FastDirectorySizer.measureChildren(at: root)
+                        (
+                            root,
+                            try FastDirectorySizer.measureChildren(at: root)
+                        )
                     }
                     nextIndex += 1
                 }
@@ -1659,7 +1842,13 @@ actor FileScanService {
         try await withThrowingTaskGroup(of: FileRecord?.self) { group in
             while nextIndex < operationLimit {
                 let url = uniqueURLs[nextIndex]
-                group.addTask(priority: .utility) { try Self.measureRecord(at: url) }
+                let allowsContainerTraversal = isChatDynamicTarget(url)
+                group.addTask(priority: .utility) {
+                    try Self.measureRecord(
+                        at: url,
+                        allowingContainerTraversal: allowsContainerTraversal
+                    )
+                }
                 nextIndex += 1
             }
 
@@ -1672,7 +1861,13 @@ actor FileScanService {
                 }
                 if nextIndex < uniqueURLs.count {
                     let url = uniqueURLs[nextIndex]
-                    group.addTask(priority: .utility) { try Self.measureRecord(at: url) }
+                    let allowsContainerTraversal = isChatDynamicTarget(url)
+                    group.addTask(priority: .utility) {
+                        try Self.measureRecord(
+                            at: url,
+                            allowingContainerTraversal: allowsContainerTraversal
+                        )
+                    }
                     nextIndex += 1
                 }
             }
@@ -1680,7 +1875,10 @@ actor FileScanService {
         return records
     }
 
-    private nonisolated static func measureRecord(at url: URL) throws -> FileRecord? {
+    private nonisolated static func measureRecord(
+        at url: URL,
+        allowingContainerTraversal: Bool = false
+    ) throws -> FileRecord? {
         try Task.checkCancellation()
         let keys: Set<URLResourceKey> = [
             .isDirectoryKey,
@@ -1694,7 +1892,10 @@ actor FileScanService {
         guard let values = try? url.resourceValues(forKeys: keys),
               values.isSymbolicLink != true else { return nil }
         if values.isDirectory == true {
-            let measurement = try measureDirectory(at: url)
+            let measurement = try measureDirectory(
+                at: url,
+                allowingContainerTraversal: allowingContainerTraversal
+            )
             return FileRecord(
                 url: url,
                 size: measurement.size,
@@ -1713,8 +1914,14 @@ actor FileScanService {
         )
     }
 
-    private nonisolated static func measureDirectory(at root: URL) throws -> (size: Int64, fileCount: Int) {
-        let measurement = try FastDirectorySizer.measure(at: root)
+    private nonisolated static func measureDirectory(
+        at root: URL,
+        allowingContainerTraversal: Bool = false
+    ) throws -> (size: Int64, fileCount: Int) {
+        let measurement = try FastDirectorySizer.measure(
+            at: root,
+            allowingContainerTraversal: allowingContainerTraversal
+        )
         return (
             measurement.allocatedBytes,
             max(1, measurement.fileCount)
@@ -1727,21 +1934,64 @@ actor FileScanService {
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat",
             directoryHint: .isDirectory
         )
+        let weChatGlobalCaches = home.appending(
+            path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches",
+            directoryHint: .isDirectory
+        )
+        if fileManager.fileExists(atPath: weChatGlobalCaches.path) {
+            results.append(weChatGlobalCaches)
+        }
         let versions = directoryChildren(at: weChatBase)
         for version in versions {
             let accounts = directoryChildren(at: version)
             if !accounts.isEmpty {
                 for account in accounts {
-                    let messageTemp = account.appending(
-                        path: "Message/MessageTemp",
-                        directoryHint: .isDirectory
-                    )
-                    if fileManager.fileExists(atPath: messageTemp.path) {
-                        results.append(messageTemp)
+                    for relativePath in ["Message/MessageTemp", "Caches", "Avatar"] {
+                        let target = account.appending(
+                            path: relativePath,
+                            directoryHint: .isDirectory
+                        )
+                        if fileManager.fileExists(atPath: target.path) {
+                            results.append(target)
+                        }
                     }
                 }
             }
         }
+
+        let modernWeChatRoot = home.appending(
+            path: "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files",
+            directoryHint: .isDirectory
+        )
+        let modernReviewPaths = [
+            "cache",
+            "temp",
+            "msg/attach",
+            "msg/file",
+            "msg/video",
+            "business/emoticon"
+        ]
+        for account in directoryChildren(at: modernWeChatRoot) {
+            for relativePath in modernReviewPaths {
+                let target = account.appending(
+                    path: relativePath,
+                    directoryHint: .isDirectory
+                )
+                if fileManager.fileExists(atPath: target.path) {
+                    results.append(target)
+                }
+            }
+        }
+        let modernGlobalCaches = [
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/radium/cache",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/radium/xeditor/cache",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/radium/xfile/cache",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/Caches",
+            "Library/Containers/com.tencent.xinWeChat/Data/Documents/cacheDir"
+        ]
+        results.append(contentsOf: modernGlobalCaches.map {
+            home.appending(path: $0, directoryHint: .isDirectory)
+        }.filter { fileManager.fileExists(atPath: $0.path) })
 
         let dingTalkBase = home.appending(
             path: "Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Application Support/DingTalkMac",
@@ -1951,29 +2201,47 @@ actor FileScanService {
             if similarImagePaths.contains(record.url.standardizedFileURL.path) {
                 continue
             }
+            let lastOpenedAt = Self.lastOpenedDate(at: record.url)
+                ?? record.lastAccessedAt
+                ?? record.modifiedAt
             if record.size >= largeFileThreshold {
                 output.append(ScanItem(
                     url: record.url,
                     size: record.size,
                     modifiedAt: record.modifiedAt,
+                    lastAccessedAt: lastOpenedAt,
                     category: .largeFiles,
                     safety: .review,
                     reasonKey: .largePersonalFileOpenOrRevealItBeforeRemoving
                 ))
             } else if record.size >= oldFileThreshold,
-                      let modifiedAt = record.modifiedAt,
-                      now.timeIntervalSince(modifiedAt) >= oldFileAge {
+                      let lastOpenedAt,
+                      now.timeIntervalSince(lastOpenedAt) >= oldFileAge {
                 output.append(ScanItem(
                     url: record.url,
                     size: record.size,
                     modifiedAt: record.modifiedAt,
+                    lastAccessedAt: lastOpenedAt,
                     category: .oldFiles,
                     safety: .review,
-                    reasonKey: .notModifiedForAtLeastSixMonths
+                    reasonKey: .notOpenedForAtLeastSixMonths
                 ))
             }
         }
         return output.sorted { $0.size > $1.size }
+    }
+
+    private nonisolated static func lastOpenedDate(at url: URL) -> Date? {
+        guard let item = MDItemCreate(
+            kCFAllocatorDefault,
+            url.path as CFString
+        ) else {
+            return nil
+        }
+        return MDItemCopyAttribute(
+            item,
+            kMDItemLastUsedDate
+        ) as? Date
     }
 
     private func shouldAggregateDirectory(_ url: URL, within target: URL) -> Bool {
@@ -2068,7 +2336,7 @@ actor FileScanService {
             candidates
                 .filter {
                     CleanupPathPolicy.isSameOrDescendant($0, of: root)
-                        && !isProtectedApplicationDataTarget($0)
+                        && (!isProtectedApplicationDataTarget($0) || fileManager.isReadableFile(atPath: $0.path))
                         && (
                             cachedPaths.contains($0.path)
                                 || fileManager.isReadableFile(atPath: $0.path)
@@ -2124,6 +2392,7 @@ actor FileScanService {
     private func shouldAggregateTarget(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path.lowercased()
         return path.contains("/message/messagetemp")
+            || isModernWeChatReviewTarget(url)
             || path.contains("/dingtalkmac/")
             || path.contains("/private documents/ctglobalcache")
             || path.contains("/application support/google/chrome/")
@@ -2164,9 +2433,42 @@ actor FileScanService {
             path.contains("\($0)/")
         }
         return path.contains("/message/messagetemp")
+            || isModernWeChatReviewTarget(url)
             || path.contains("/dingtalkmac/")
             || path.contains("/private documents/ctglobalcache")
             || (!isProtectedCacheRoot && isKnownProtectedCacheChild)
+    }
+
+    private func isModernWeChatReviewTarget(_ url: URL) -> Bool {
+        let path = url.standardizedFileURL.path.lowercased()
+        let marker = "/documents/xwechat_files/"
+        guard let markerRange = path.range(of: marker) else {
+            return path.contains(
+                "/documents/app_data/radium/cache"
+            ) || path.contains(
+                "/documents/app_data/radium/xeditor/cache"
+            ) || path.contains(
+                "/documents/app_data/radium/xfile/cache"
+            ) || path.hasSuffix(
+                "/documents/caches"
+            ) || path.hasSuffix(
+                "/documents/cachedir"
+            )
+        }
+        let relativePath = path[markerRange.upperBound...]
+        let components = relativePath.split(separator: "/")
+        guard components.count >= 2 else { return false }
+        switch components[1] {
+        case "cache", "temp":
+            return true
+        case "msg":
+            guard components.count >= 3 else { return false }
+            return ["attach", "file", "video"].contains(components[2])
+        case "business":
+            return components.count >= 3 && components[2] == "emoticon"
+        default:
+            return false
+        }
     }
 
     private func isBrowserDynamicTarget(_ url: URL) -> Bool {
@@ -2301,6 +2603,7 @@ actor FileScanService {
         case .security: stage = .security
         case .startup: stage = .startup
         case .applications: stage = .applications
+        case .updater: stage = .discovering
         case .organizer: stage = .finalizing
         }
 
@@ -2554,6 +2857,9 @@ actor FileScanService {
                     || path.contains("/.next/")
                     || path.contains("/.venv/") {
             category = .projectBuildCache
+        } else if path.contains("/containers/com.tencent.xinwechat/")
+                    || path.contains("/containers/5zsl2cju2t.com.dingtalk") {
+            category = .chatCaches
         } else if path.contains("/.npm/")
                     || path.contains("/.cache/")
                     || path.contains("/.cocoapods/")
@@ -2572,9 +2878,6 @@ actor FileScanService {
         } else if path.contains("/library/mail/")
                     || path.contains("/library/mail downloads/") {
             category = .mailAttachments
-        } else if path.contains("/containers/com.tencent.xinwechat/")
-                    || path.contains("/containers/5zsl2cju2t.com.dingtalk") {
-            category = .chatCaches
         } else if path.contains("/library/application support/google/chrome/")
                     && path.contains("/extensions/") {
             category = .browserExtensions

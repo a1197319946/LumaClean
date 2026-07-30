@@ -61,6 +61,84 @@ struct SpaceMapItem: Identifiable, Hashable, Sendable {
     }
 }
 
+struct SpaceMapIndex: Sendable {
+    struct Node: Sendable {
+        let name: String
+        let parentIndex: Int
+        var firstChildIndex: Int
+        let nextSiblingIndex: Int
+        var totalSize: Int64
+        let isDirectory: Bool
+        let isHidden: Bool
+    }
+
+    let root: URL
+    let nodes: [Node]
+
+    var itemCount: Int { max(0, nodes.count - 1) }
+
+    func children(of directory: URL) -> [SpaceMapItem] {
+        let normalizedDirectory = directory.standardizedFileURL
+        guard let directoryIndex = nodeIndex(for: normalizedDirectory) else {
+            return []
+        }
+
+        var childIndices: [Int] = []
+        var childIndex = nodes[directoryIndex].firstChildIndex
+        while childIndex >= 0 {
+            childIndices.append(childIndex)
+            childIndex = nodes[childIndex].nextSiblingIndex
+        }
+        childIndices.sort {
+            let lhs = nodes[$0]
+            let rhs = nodes[$1]
+            if lhs.totalSize != rhs.totalSize {
+                return lhs.totalSize > rhs.totalSize
+            }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+
+        return childIndices.map {
+            let node = nodes[$0]
+            return SpaceMapItem(
+                url: normalizedDirectory.appending(
+                    path: node.name,
+                    directoryHint: node.isDirectory ? .isDirectory : .notDirectory
+                ),
+                size: node.totalSize,
+                isDirectory: node.isDirectory,
+                isHidden: node.isHidden
+            )
+        }
+    }
+
+    private func nodeIndex(for directory: URL) -> Int? {
+        let rootPath = root.standardizedFileURL.path
+        let directoryPath = directory.path
+        if directoryPath == rootPath { return 0 }
+
+        let descendantPrefix = rootPath == "/" ? "/" : rootPath + "/"
+        guard directoryPath.hasPrefix(descendantPrefix) else { return nil }
+        let relativePath = directoryPath.dropFirst(descendantPrefix.count)
+        var currentIndex = 0
+        for component in relativePath.split(separator: "/") {
+            var childIndex = nodes[currentIndex].firstChildIndex
+            var matchingIndex: Int?
+            while childIndex >= 0 {
+                let child = nodes[childIndex]
+                if child.isDirectory && child.name == component {
+                    matchingIndex = childIndex
+                    break
+                }
+                childIndex = child.nextSiblingIndex
+            }
+            guard let matchingIndex else { return nil }
+            currentIndex = matchingIndex
+        }
+        return currentIndex
+    }
+}
+
 enum SpaceMapPhase: Equatable {
     case idle
     case scanning

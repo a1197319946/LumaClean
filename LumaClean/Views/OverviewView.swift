@@ -216,6 +216,7 @@ struct OverviewView: View {
         case .security: return LumaStyle.violet
         case .startup: return LumaStyle.amber
         case .applications: return LumaStyle.cobalt
+        case .updater: return LumaStyle.cobalt
         case .organizer: return .secondary
         }
     }

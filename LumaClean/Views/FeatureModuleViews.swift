@@ -9,12 +9,12 @@ struct ApplicationManagementView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text(AppText.text(.applications))
                             .font(.system(size: 34, weight: .bold, design: .rounded))
-                        Text(AppText.text(.reviewInstalledAppsUpdateSourcesAndAssociatedFilesBeforeRemovingAnything))
+                        Text(AppText.text(.installedAppsAndAssociatedLeftovers))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -44,19 +44,20 @@ struct ApplicationManagementView: View {
                                 || scanModel.phase == .scanning
                                 || scanModel.phase == .cleaning
                         )
-                        Picker("", selection: $mode) {
-                            Text(AppText.text(.inventory)).tag(0)
-                            Text(AppText.text(.unusedApplications)).tag(1)
-                            Text(AppText.text(.appLeftovers)).tag(3)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .frame(width: 360)
                     }
                 }
+
+                Picker("", selection: $mode) {
+                    Text(AppText.text(.inventory)).tag(0)
+                    Text(AppText.text(.unusedApplications)).tag(1)
+                    Text(AppText.text(.appLeftovers)).tag(3)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 380, alignment: .leading)
             }
             .padding(.horizontal, 36)
-            .padding(.vertical, 28)
+            .padding(.vertical, 22)
             Divider()
 
             if mode == 0 {
@@ -65,7 +66,8 @@ struct ApplicationManagementView: View {
                     categories: [.applicationBundles],
                     descriptionOverride: AppText.text(
                         .installedAppBundlesAndTheirStorageFootprint
-                    )
+                    ),
+                    hideHeader: true
                 )
             } else if mode == 1 {
                 ItemListView(
@@ -78,12 +80,14 @@ struct ApplicationManagementView: View {
                     },
                     descriptionOverride: AppText.text(
                         .applicationsNotOpenedForAtLeastSixMonths
-                    )
+                    ),
+                    hideHeader: true
                 )
             } else {
                 ItemListView(
                     title: AppText.text(.appLeftovers),
-                    categories: [.appLeftovers]
+                    categories: [.appLeftovers],
+                    hideHeader: true
                 )
             }
         }

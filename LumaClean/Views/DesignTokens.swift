@@ -19,14 +19,16 @@ extension Color {
 }
 
 struct PrimaryActionButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(isEnabled ? Color.white : Color.white.opacity(0.6))
             .padding(.horizontal, 26)
             .frame(minWidth: 190, minHeight: 46)
-            .background(LumaStyle.cobalt.opacity(configuration.isPressed ? 0.76 : 1))
+            .background(isEnabled ? LumaStyle.cobalt.opacity(configuration.isPressed ? 0.76 : 1) : Color.gray.opacity(0.35))
             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1)
     }
 }

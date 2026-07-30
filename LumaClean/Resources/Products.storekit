@@ -20,12 +20,12 @@
       "internalID" : "A9E32F7A",
       "localizations" : [
         {
-          "description" : "Unlock unlimited cleanup and all Pro features without a subscription.",
+          "description" : "Unlock all Pro review features without a subscription.",
           "displayName" : "LumaClean Pro Lifetime",
           "locale" : "en_US"
         },
         {
-          "description" : "一次购买，解锁无限清理与全部 Pro 功能。",
+          "description" : "一次购买，解锁全部 Pro 高级检查功能。",
           "displayName" : "LumaClean Pro 买断版",
           "locale" : "zh_CN"
         }
@@ -89,12 +89,12 @@
       "id" : "6EA697B7",
       "localizations" : [
         {
-          "description" : "Unlimited cleaning and ongoing Pro updates.",
+          "description" : "Advanced review tools and ongoing Pro updates.",
           "displayName" : "LumaClean Pro",
           "locale" : "en_US"
         },
         {
-          "description" : "无限清理与持续 Pro 更新。",
+          "description" : "高级检查工具与持续 Pro 更新。",
           "displayName" : "LumaClean Pro",
           "locale" : "zh_CN"
         }
@@ -113,12 +113,12 @@
           "internalID" : "3B068272",
           "localizations" : [
             {
-              "description" : "Unlimited cleaning billed monthly.",
+              "description" : "Advanced review tools billed monthly.",
               "displayName" : "Pro Monthly",
               "locale" : "en_US"
             },
             {
-              "description" : "按月付费的无限清理。",
+              "description" : "按月付费使用高级检查工具。",
               "displayName" : "Pro 月度版",
               "locale" : "zh_CN"
             }
@@ -151,12 +151,12 @@
           },
           "localizations" : [
             {
-              "description" : "Seven days free, then unlimited cleaning billed yearly.",
+              "description" : "Seven days free, then advanced review tools billed yearly.",
               "displayName" : "Pro Annual",
               "locale" : "en_US"
             },
             {
-              "description" : "免费试用 7 天，之后按年付费并无限清理。",
+              "description" : "免费试用 7 天，之后按年付费使用高级检查工具。",
               "displayName" : "Pro 年度版",
               "locale" : "zh_CN"
             }

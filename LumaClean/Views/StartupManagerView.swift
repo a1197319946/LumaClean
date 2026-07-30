@@ -38,7 +38,6 @@ enum StartupTab: String, CaseIterable, Identifiable {
 
 struct StartupManagerView: View {
     @EnvironmentObject private var scanModel: ScanViewModel
-    @EnvironmentObject private var purchases: PurchaseManager
     @State private var activeTab: StartupTab = .loginItems
     @State private var showConfirmation = false
 
@@ -86,9 +85,14 @@ struct StartupManagerView: View {
                 .buttonStyle(.bordered)
 
                 let buttonTitleKey: AppTextKey = scanModel.items(in: .startup).isEmpty ? .startScan : .scanAgain
-                Button(AppText.text(buttonTitleKey)) {
+                Button {
                     scanModel.startModuleScan(.startup)
+                } label: {
+                    Text(AppText.text(buttonTitleKey))
+                        .foregroundStyle(.white)
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(LumaStyle.cobalt)
                 .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
             }
         }
@@ -135,7 +139,7 @@ struct StartupManagerView: View {
             }
             .padding(14)
             .frame(width: 220)
-            .background(Color.lumaSidebar)
+            .background(Color.lumaSecondarySurface.opacity(0.35))
 
             Divider()
 
@@ -248,6 +252,7 @@ struct StartupManagerView: View {
                         }
                     }
                     .listStyle(.inset)
+                    .scrollContentBackground(.hidden)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -265,29 +270,26 @@ struct StartupManagerView: View {
 
             Spacer()
 
-            let buttonTitleKey: AppTextKey = activeTab == .loginItems ? .remove : .moveToTrash
-            Button(AppText.text(buttonTitleKey)) {
+            Button {
                 showConfirmation = true
+            } label: {
+                Text(AppText.text(.remove))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(LumaStyle.cobalt)
+            .buttonStyle(PrimaryActionButtonStyle())
             .disabled(startupSelected.isEmpty || scanModel.phase == .cleaning)
             .confirmationDialog(
-                AppText.text(activeTab == .loginItems ? .remove : .moveSelectedSmartScanItemsToTrash),
+                AppText.text(.remove),
                 isPresented: $showConfirmation,
                 titleVisibility: .visible
             ) {
-                Button(AppText.text(buttonTitleKey), role: .destructive) {
+                Button(AppText.text(.remove), role: .destructive) {
                     Task {
-                        await scanModel.clean(
-                            startupSelected,
-                            isPro: purchases.isPro
-                        )
+                        await scanModel.clean(startupSelected)
                     }
                 }
                 Button(AppText.text(.cancel), role: .cancel) {}
             } message: {
-                Text(AppText.text(.filesStayRecoverableInTrash))
+                Text(AppText.text(.removalIsReversible))
             }
         }
         .padding(.horizontal, 24)
@@ -306,20 +308,25 @@ struct StartupManagerView: View {
     }
 
     private var emptyPermissionState: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 16) {
             Image(systemName: "lock.badge.clock")
-                .font(.system(size: 44))
+                .font(.system(size: 48))
                 .foregroundStyle(LumaStyle.cobalt)
             Text(AppText.text(.systemScanAccess))
-                .font(.title3.weight(.semibold))
+                .font(.title2.weight(.bold))
             Text(AppText.text(.systemScanAccessRequired))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: 520)
-            Button(AppText.text(.grantAccess)) {
+                .frame(maxWidth: 500)
+            Button {
                 scanModel.grantSystemAccessWithoutScanning()
+            } label: {
+                Text(AppText.text(.grantAccess))
+                    .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
+            .tint(LumaStyle.cobalt)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)
