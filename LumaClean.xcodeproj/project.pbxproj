@@ -334,6 +334,7 @@
 			buildPhases = (
 				30F4B1F63BF53A30A100BE7A /* Sources */,
 				B1F5DB8E74570F7E5F95E3CB /* Resources */,
+				F2893733F7B1344AFE5B25F4 /* Generate Complete AppIcon.icns */,
 			);
 			buildRules = (
 			);
@@ -424,6 +425,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "mkdir -p \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\ncp \"$SRCROOT/LumaClean/Resources/Products.storekit\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/Products.storekit\"\n";
+		};
+		F2893733F7B1344AFE5B25F4 /* Generate Complete AppIcon.icns */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Generate Complete AppIcon.icns";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "ICONSET_DIR=\"${DERIVED_FILE_DIR}/CompleteAppIcon.iconset\"\nrm -rf \"$ICONSET_DIR\"\nmkdir -p \"$ICONSET_DIR\"\nAPPICON_SET=\"$SRCROOT/LumaClean/Resources/Assets.xcassets/AppIcon.appiconset\"\n\ncp \"$APPICON_SET/icon-16.png\" \"$ICONSET_DIR/icon_16x16.png\"\ncp \"$APPICON_SET/icon-32.png\" \"$ICONSET_DIR/icon_16x16@2x.png\"\ncp \"$APPICON_SET/icon-32.png\" \"$ICONSET_DIR/icon_32x32.png\"\ncp \"$APPICON_SET/icon-64.png\" \"$ICONSET_DIR/icon_32x32@2x.png\"\ncp \"$APPICON_SET/icon-128.png\" \"$ICONSET_DIR/icon_128x128.png\"\ncp \"$APPICON_SET/icon-256.png\" \"$ICONSET_DIR/icon_128x128@2x.png\"\ncp \"$APPICON_SET/icon-256.png\" \"$ICONSET_DIR/icon_256x256.png\"\ncp \"$APPICON_SET/icon-512.png\" \"$ICONSET_DIR/icon_256x256@2x.png\"\ncp \"$APPICON_SET/icon-512.png\" \"$ICONSET_DIR/icon_512x512.png\"\ncp \"$APPICON_SET/icon-1024.png\" \"$ICONSET_DIR/icon_512x512@2x.png\"\n\nDEST_ICNS=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AppIcon.icns\"\necho \"Generating complete AppIcon.icns at $DEST_ICNS\"\niconutil -c icns \"$ICONSET_DIR\" -o \"$DEST_ICNS\"\nrm -rf \"$ICONSET_DIR\"\nls -lh \"$DEST_ICNS\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

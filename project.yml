@@ -55,6 +55,31 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: LumaClean/Config/LumaClean.entitlements
+    postBuildScripts:
+      - name: Generate Complete AppIcon.icns
+        basedOnDependencyAnalysis: false
+        script: |
+          ICONSET_DIR="${DERIVED_FILE_DIR}/CompleteAppIcon.iconset"
+          rm -rf "$ICONSET_DIR"
+          mkdir -p "$ICONSET_DIR"
+          APPICON_SET="$SRCROOT/LumaClean/Resources/Assets.xcassets/AppIcon.appiconset"
+          
+          cp "$APPICON_SET/icon-16.png" "$ICONSET_DIR/icon_16x16.png"
+          cp "$APPICON_SET/icon-32.png" "$ICONSET_DIR/icon_16x16@2x.png"
+          cp "$APPICON_SET/icon-32.png" "$ICONSET_DIR/icon_32x32.png"
+          cp "$APPICON_SET/icon-64.png" "$ICONSET_DIR/icon_32x32@2x.png"
+          cp "$APPICON_SET/icon-128.png" "$ICONSET_DIR/icon_128x128.png"
+          cp "$APPICON_SET/icon-256.png" "$ICONSET_DIR/icon_128x128@2x.png"
+          cp "$APPICON_SET/icon-256.png" "$ICONSET_DIR/icon_256x256.png"
+          cp "$APPICON_SET/icon-512.png" "$ICONSET_DIR/icon_256x256@2x.png"
+          cp "$APPICON_SET/icon-512.png" "$ICONSET_DIR/icon_512x512.png"
+          cp "$APPICON_SET/icon-1024.png" "$ICONSET_DIR/icon_512x512@2x.png"
+          
+          DEST_ICNS="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/AppIcon.icns"
+          echo "Generating complete AppIcon.icns at $DEST_ICNS"
+          iconutil -c icns "$ICONSET_DIR" -o "$DEST_ICNS"
+          rm -rf "$ICONSET_DIR"
+          ls -lh "$DEST_ICNS"
     scheme:
       storeKitConfiguration: LumaClean/Resources/Products.storekit
       testTargets:
