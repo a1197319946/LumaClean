@@ -8,12 +8,6 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            Section {
-                proBanner
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-
             Section(AppText.text(.language)) {
                 Picker(AppText.text(.appLanguage), selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { language in

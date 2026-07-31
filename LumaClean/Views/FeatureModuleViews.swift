@@ -18,33 +18,6 @@ struct ApplicationManagementView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    HStack(spacing: 12) {
-                        if let duration = scanModel.moduleScanDurations[
-                            .applications
-                        ], scanModel.phase != .scanning {
-                            Text(AppText.format(
-                                .scanCompletedInValueSeconds,
-                                duration
-                            ))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        }
-                        Button {
-                            scanModel.startModuleScan(.applications)
-                        } label: {
-                            Text(AppText.text(
-                                applicationItems.isEmpty ? .startScan : .scanAgain
-                            ))
-                            .foregroundStyle(.white)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(LumaStyle.cobalt)
-                        .disabled(
-                            !scanModel.hasSystemScanAccess
-                                || scanModel.phase == .scanning
-                                || scanModel.phase == .cleaning
-                        )
-                    }
                 }
 
                 Picker("", selection: $mode) {
@@ -67,7 +40,8 @@ struct ApplicationManagementView: View {
                     descriptionOverride: AppText.text(
                         .installedAppBundlesAndTheirStorageFootprint
                     ),
-                    hideHeader: true
+                    hideHeader: true,
+                    hideSelectionMenu: true
                 )
             } else if mode == 1 {
                 ItemListView(
@@ -81,13 +55,15 @@ struct ApplicationManagementView: View {
                     descriptionOverride: AppText.text(
                         .applicationsNotOpenedForAtLeastSixMonths
                     ),
-                    hideHeader: true
+                    hideHeader: true,
+                    hideSelectionMenu: true
                 )
             } else {
                 ItemListView(
                     title: AppText.text(.appLeftovers),
                     categories: [.appLeftovers],
-                    hideHeader: true
+                    hideHeader: true,
+                    hideSelectionMenu: true
                 )
             }
         }

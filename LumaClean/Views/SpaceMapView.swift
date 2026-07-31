@@ -10,7 +10,8 @@ struct SpaceMapView: View {
             header
             Divider()
             content
-            if !spaceMap.selectedItems.isEmpty {
+            if spaceMap.phase == .complete && !spaceMap.items.isEmpty {
+                Divider()
                 bottomBar
             }
         }
@@ -26,40 +27,49 @@ struct SpaceMapView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text(AppText.text(.spaceMap))
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                    Text(AppText.text(.seeHiddenFilesAndLargeFoldersThenDrillDownBeforeDecidingWhatBelongsInTrash))
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(AppText.text(.spaceMap))
+                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                Text(AppText.text(.seeHiddenFilesAndLargeFoldersThenDrillDownBeforeDecidingWhatBelongsInTrash))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                
+                HStack(spacing: 6) {
+                    Image(systemName: "folder.fill")
+                        .font(.caption)
+                        .foregroundStyle(LumaStyle.cobalt)
+                    Text(spaceMap.currentURL?.path(percentEncoded: false) ?? AppText.text(.macintoshHd))
+                        .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
-                Spacer()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(Color.lumaSecondarySurface)
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .padding(.top, 2)
+            }
+            Spacer()
+            
+            HStack(spacing: 10) {
                 if spaceMap.history.count > 1 {
-                    Button(AppText.text(.back)) { spaceMap.goBack() }
-                }
-                if let scanDuration = spaceMap.scanDuration,
-                   spaceMap.phase != .scanning {
-                    Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+                    Button {
+                        spaceMap.goBack()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left")
+                            Text(AppText.text(.back))
+                        }
+                    }
+                    .buttonStyle(SecondaryActionButtonStyle())
                 }
                 locationMenu
-                Button(AppText.text(.startSpaceMapScan)) {
-                    startDefaultScan()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(LumaStyle.cobalt)
-                .disabled(spaceMap.phase == .scanning)
             }
-            Text(spaceMap.currentURL?.path(percentEncoded: false) ?? AppText.text(.macintoshHd))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
         }
-        .padding(.horizontal, 36)
-        .padding(.vertical, 28)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 20)
     }
 
     private var locationMenu: some View {
@@ -88,7 +98,14 @@ struct SpaceMapView: View {
                     .font(.caption2.weight(.bold))
                     .foregroundStyle(.secondary)
             }
-            .frame(minWidth: 150, alignment: .leading)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(Color.lumaSecondarySurface)
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+            )
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -99,31 +116,20 @@ struct SpaceMapView: View {
     private var content: some View {
         switch spaceMap.phase {
         case .idle:
-            ContentUnavailableView {
-                Label(AppText.text(.spaceMap), systemImage: "folder.badge.plus")
-            } description: {
-                Text(AppText.text(.spaceMapNotScannedYet))
-            } actions: {
-                Button(AppText.text(.startSpaceMapScan)) {
-                    startDefaultScan()
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(LumaStyle.cobalt)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.top, 48)
+            UnifiedNotScannedView(
+                title: AppText.text(.spaceMap),
+                description: AppText.text(.drillIntoFolderStorageUsage),
+                icon: "circle.hexagongrid",
+                accentColor: LumaStyle.cobalt,
+                onStartScan: { startDefaultScan() }
+            )
         case .scanning:
-            VStack(spacing: 16) {
-                ProgressView(value: spaceMap.progress)
-                    .frame(width: 360)
-                    .tint(LumaStyle.violet)
-                Text(AppText.text(.measuringFolders)).font(.title3.weight(.semibold))
-                Text(AppText.text(.thisCanTakeLongerForFoldersWithManyNestedFiles))
-                    .foregroundStyle(.secondary)
-                Button(AppText.text(.cancel)) { spaceMap.cancel() }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.top, 60)
+            UnifiedModuleScanningView(
+                module: nil,
+                progressStatus: nil,
+                fractionCompleted: spaceMap.progress,
+                onCancel: { spaceMap.cancel() }
+            )
         case .failed(let message):
             ContentUnavailableView(AppText.text(.spaceMapCouldNotReadThisFolder),
                 systemImage: "exclamationmark.triangle",
@@ -146,128 +152,167 @@ struct SpaceMapView: View {
     }
 
     private var results: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             List(spaceMap.items) { item in
-                HStack(spacing: 12) {
+                HStack(spacing: 14) {
                     Button { spaceMap.toggle(item) } label: {
                         Image(systemName: spaceMap.selectedPaths.contains(item.id) ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(spaceMap.selectedPaths.contains(item.id) ? LumaStyle.cobalt : .secondary)
+                            .font(.system(size: 18))
+                            .foregroundStyle(spaceMap.selectedPaths.contains(item.id) ? LumaStyle.cobalt : Color.secondary)
                     }
                     .buttonStyle(.plain)
+                    
                     Image(systemName: item.symbol)
+                        .font(.system(size: 18))
                         .foregroundStyle(item.isHidden ? LumaStyle.amber : LumaStyle.cobalt)
                         .frame(width: 24)
+                        
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name).font(.headline).lineLimit(1)
+                        Text(item.name)
+                            .font(.system(size: 14, weight: .semibold))
+                            .lineLimit(1)
                         if item.isHidden {
-                            Text(AppText.text(.hiddenItem)).font(.caption2).foregroundStyle(LumaStyle.amber)
+                            Text(AppText.text(.hiddenItem))
+                                .font(.system(size: 10, weight: .medium))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(LumaStyle.amber.opacity(0.12), in: Capsule())
+                                .foregroundStyle(LumaStyle.amber)
                         }
                     }
                     Spacer()
                     Text(item.size.formattedBytes)
-                        .font(.system(.body, design: .monospaced).weight(.semibold))
+                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(.primary)
+                        .frame(minWidth: 85, alignment: .trailing)
+                        
                     if item.isDirectory {
-                        Button { spaceMap.drillInto(item) } label: {
-                            Image(systemName: "chevron.right")
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(AppText.format(.openValue, item.name))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(Color.secondary.opacity(0.6))
+                    } else {
+                        Color.clear.frame(width: 12)
                     }
                 }
-                .padding(.vertical, 7)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if item.isDirectory {
+                        spaceMap.drillInto(item)
+                    } else {
+                        spaceMap.toggle(item)
+                    }
+                }
             }
-            .listStyle(.inset)
+            .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
-            .frame(minWidth: 460, idealWidth: 520)
+            .frame(maxWidth: .infinity)
+
+            Divider()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 18) {
                     Text(AppText.text(.relativeSize))
-                        .font(.title2.weight(.bold))
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.primary)
+                    
                     ForEach(spaceMap.items.prefix(12)) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(item.name).lineLimit(1)
-                                Spacer()
-                                Text(item.size.formattedBytes)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            GeometryReader { proxy in
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(item.isHidden ? LumaStyle.amber : LumaStyle.cobalt)
-                                    .frame(width: proxy.size.width * relativeWidth(item))
-                            }
-                            .frame(height: 8)
-                        }
+                        relativeSizeRow(item)
                     }
                 }
-                .padding(28)
+                .padding(20)
+                .background(Color.lumaSecondarySurface.opacity(0.5))
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(Color.primary.opacity(0.08), lineWidth: 1)
+                )
+                .padding(20)
             }
-            .frame(minWidth: 280, idealWidth: 320, maxWidth: 360)
+            .frame(width: 320)
+        }
+    }
+
+    private func relativeSizeRow(_ item: SpaceMapItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(item.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                Spacer()
+                Text(item.size.formattedBytes)
+                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color.primary.opacity(0.06))
+                    .frame(height: 6)
+                GeometryReader { proxy in
+                    Capsule()
+                        .fill(item.isHidden ? LumaStyle.amber : LumaStyle.cobalt)
+                        .frame(width: max(6, proxy.size.width * relativeWidth(item)), height: 6)
+                }
+                .frame(height: 6)
+            }
         }
     }
 
     private var bottomBar: some View {
-        HStack {
-            Text(AppText.format(.valueSelectedValue,
-                spaceMap.selectedItems.count,
-                spaceMap.selectedBytes.formattedBytes
-            ))
-            .foregroundStyle(.secondary)
+        let selectedCount = spaceMap.selectedItems.count
+        let selectedBytes = spaceMap.selectedBytes
+
+        return HStack(spacing: 12) {
             Spacer()
-            Button(AppText.text(.moveToTrash)) { confirmCleanup = true }
-                .buttonStyle(PrimaryActionButtonStyle())
-                .disabled(spaceMap.selectedItems.isEmpty)
-                .confirmationDialog(AppText.text(.moveSelectedSpaceMapItemsToTrash),
-                    isPresented: $confirmCleanup,
-                    titleVisibility: .visible
-                ) {
-                    Button(AppText.text(.moveToTrash), role: .destructive) {
-                        Task { await spaceMap.moveSelectedToTrash() }
-                    }
-                    Button(AppText.text(.cancel), role: .cancel) { }
-                } message: {
-                    Text(AppText.text(.nothingIsPermanentlyDeletedProtectedPathsRemainBlocked))
+            
+            Button {
+                startDefaultScan()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(AppText.text(.scanAgain))
                 }
+            }
+            .buttonStyle(SecondaryActionButtonStyle())
+            .disabled(spaceMap.phase == .scanning)
+
+            Button {
+                confirmCleanup = true
+            } label: {
+                VStack(spacing: 2) {
+                    Text(AppText.text(.moveToTrash))
+                        .font(.system(size: 14, weight: .bold))
+                    Text(AppText.format(.valueSelectedValue, selectedCount, selectedBytes.formattedBytes))
+                        .font(.system(size: 11, weight: .medium))
+                        .opacity(0.9)
+                }
+            }
+            .buttonStyle(PrimaryActionButtonStyle())
+            .disabled(spaceMap.selectedItems.isEmpty)
+            .confirmationDialog(AppText.text(.moveSelectedSpaceMapItemsToTrash),
+                isPresented: $confirmCleanup,
+                titleVisibility: .visible
+            ) {
+                Button(AppText.text(.moveToTrash), role: .destructive) {
+                    Task { await spaceMap.moveSelectedToTrash() }
+                }
+                Button(AppText.text(.cancel), role: .cancel) { }
+            } message: {
+                Text(AppText.text(.nothingIsPermanentlyDeletedProtectedPathsRemainBlocked))
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
         .background(.bar)
     }
 
-    private func relativeWidth(_ item: SpaceMapItem) -> CGFloat {
-        let largest = Double(max(1, spaceMap.items.first?.size ?? 1))
-        return max(0.025, min(1, Double(item.size) / largest))
+    private func startDefaultScan() {
+        spaceMap.scan(root: spaceMap.scanTargetURL)
     }
 
-    private func startDefaultScan() {
-        let target = spaceMap.scanTargetURL
-        if target.path == "/" {
-            if !scanModel.hasSystemScanAccess {
-                scanModel.grantSystemAccessWithoutScanning()
-            }
-            if let startupDiskURL = scanModel.startupDiskURL {
-                spaceMap.selectTarget(
-                    startupDiskURL,
-                    securityScopeRoot: startupDiskURL
-                )
-                spaceMap.scan(
-                    root: startupDiskURL,
-                    securityScopeRoot: startupDiskURL,
-                    knownRestrictedItems: scanModel.items.filter {
-                        FastDirectorySizer.isPrivacyRestrictedContainerData($0.url)
-                    }
-                )
-            }
-        } else {
-            spaceMap.scan(
-                root: target,
-                knownRestrictedItems: scanModel.items.filter {
-                    CleanupPathPolicy.isSameOrDescendant($0.url, of: target)
-                        && FastDirectorySizer.isPrivacyRestrictedContainerData($0.url)
-                }
-            )
-        }
+    private func relativeWidth(_ item: SpaceMapItem) -> CGFloat {
+        guard let maxBytes = spaceMap.items.map(\.size).max(), maxBytes > 0 else { return 0 }
+        return CGFloat(item.size) / CGFloat(maxBytes)
     }
 }

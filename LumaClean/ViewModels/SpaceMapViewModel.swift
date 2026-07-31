@@ -222,3 +222,15 @@ enum CloudStorageLocator {
         }
     }
 }
+
+extension SpaceMapViewModel {
+    func injectSampleDataForRendering(_ sampleItems: [SpaceMapItem], root: URL) {
+        self.items = sampleItems
+        self.rootURL = root
+        self.currentURL = root
+        self.scanTargetURL = root
+        self.phase = .complete
+        self.progress = 1.0
+        self.scanDuration = 1.5
+    }
+}

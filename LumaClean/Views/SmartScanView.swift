@@ -10,7 +10,7 @@ struct SmartScanView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    if scanModel.phase != .scanning {
+                    if scanModel.phase != .scanning || !scanModel.isSmartScanning {
                         pageHeader
                     }
                     if let activeModule {
@@ -78,21 +78,8 @@ struct SmartScanView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(LumaStyle.amber)
                 }
-                if scanModel.phase == .complete {
-                    Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(LumaStyle.jade)
-                        .monospacedDigit()
-                        .accessibilityIdentifier("smartScan.scanDuration")
-                        .accessibilityValue(String(format: "%.6f", scanDuration))
-                }
             }
             Spacer()
-            if scanModel.phase == .complete {
-                Button(AppText.text(.reScan)) { scanModel.startScan() }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("smartScan.headerAction")
-            }
         }
     }
 
@@ -255,19 +242,41 @@ struct SmartScanView: View {
     }
 
     private var actionBar: some View {
-        HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(actionSummary)
-                    .font(.headline)
-                Text(actionDetail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        let selectedCount = scanModel.selectedItems.count
+        let selectedBytes = scanModel.selectedItems.reduce(0) { $0 + $1.size }
+
+        return HStack(spacing: 14) {
             Spacer()
-            Button(actionTitle) { performPrimaryAction() }
-                .buttonStyle(PrimaryActionButtonStyle())
-                .disabled(isPrimaryActionDisabled)
-                .accessibilityIdentifier("smartScan.primaryAction")
+
+            if scanModel.hasResults && scanModel.phase != .scanning {
+                Button {
+                    scanModel.startScan()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text(AppText.text(.reScan))
+                    }
+                }
+                .buttonStyle(SecondaryActionButtonStyle())
+                .disabled(scanModel.phase == .cleaning)
+            }
+
+            Button {
+                performPrimaryAction()
+            } label: {
+                VStack(spacing: 2) {
+                    Text(actionTitle)
+                        .font(.system(size: 14, weight: .bold))
+                    if scanModel.hasResults && selectedCount > 0 {
+                        Text(AppText.format(.valueSelectedValue, selectedCount, selectedBytes.formattedBytes))
+                            .font(.system(size: 11, weight: .medium))
+                            .opacity(0.9)
+                    }
+                }
+            }
+            .buttonStyle(PrimaryActionButtonStyle())
+            .disabled(isPrimaryActionDisabled)
+            .accessibilityIdentifier("smartScan.primaryAction")
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 14)
@@ -276,7 +285,7 @@ struct SmartScanView: View {
     }
 
     private var activeModule: SmartScanModule? {
-        guard scanModel.phase == .scanning else { return nil }
+        guard scanModel.phase == .scanning, scanModel.isSmartScanning else { return nil }
         return scanModel.moduleStatuses.first(where: {
             $0.phase == .scanning
         })?.module ?? scanModel.moduleStatuses.last?.module

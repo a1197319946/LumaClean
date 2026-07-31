@@ -67,8 +67,21 @@ struct CleanupCenterView: View {
         VStack(spacing: 0) {
             headerBar
             Divider()
-            if scanModel.phase == .scanning {
-                scanningState
+            if scanModel.isScanning(module: .cleanup) {
+                UnifiedModuleScanningView(
+                    module: .cleanup,
+                    progressStatus: scanModel.scanProgressStatus,
+                    fractionCompleted: scanModel.scanProgress,
+                    onCancel: { scanModel.cancelScan() }
+                )
+            } else if scanModel.items(in: .cleanup).isEmpty && scanModel.moduleScanDurations[.cleanup] == nil {
+                UnifiedNotScannedView(
+                    title: AppText.text(.cleanupCenter),
+                    description: AppText.text(.cachesLogsDownloadsAndBuildData),
+                    icon: "circle.grid.cross",
+                    accentColor: LumaStyle.cobalt,
+                    onStartScan: { scanModel.startModuleScan(.cleanup) }
+                )
             } else if !scanModel.hasSystemScanAccess {
                 emptyPermissionState
             } else {
@@ -100,26 +113,6 @@ struct CleanupCenterView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            let buttonTitleKey: AppTextKey = scanModel.items(in: .cleanup).isEmpty ? .startScan : .scanAgain
-            VStack(alignment: .trailing, spacing: 6) {
-                Button {
-                    scanModel.startModuleScan(.cleanup)
-                } label: {
-                    Text(AppText.text(buttonTitleKey))
-                        .foregroundStyle(.white)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(LumaStyle.cobalt)
-                .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
-                if let duration = scanModel.moduleScanDurations[.cleanup],
-                   scanModel.phase != .scanning {
-                    Text(AppText.format(.scanCompletedInValueSeconds, duration))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("cleanupCenter.scanDuration")
-                        .accessibilityValue(String(format: "%.6f", duration))
-                }
-            }
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 22)
@@ -387,20 +380,37 @@ struct CleanupCenterView: View {
     }
 
     private var bottomActionBar: some View {
-        HStack {
-            Text(AppText.format(.valueSelectedValue,
-                scanModel.selectedItems.filter { $0.category.section == .cleanupCenter }.count,
-                scanModel.selectedItems.filter { $0.category.section == .cleanupCenter }.reduce(0) { $0 + $1.size }.formattedBytes
-            ))
-            .font(.subheadline.weight(.semibold))
+        let cleanupSelected = scanModel.selectedItems.filter { $0.category.section == .cleanupCenter }
+        let selectedCount = cleanupSelected.count
+        let selectedBytes = cleanupSelected.reduce(0) { $0 + $1.size }
 
+        return HStack(spacing: 12) {
             Spacer()
 
-            Button(AppText.text(.moveToTrash)) {
+            Button {
+                scanModel.startModuleScan(.cleanup)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(AppText.text(.scanAgain))
+                }
+            }
+            .buttonStyle(SecondaryActionButtonStyle())
+            .disabled(scanModel.phase == .scanning || scanModel.phase == .cleaning)
+
+            Button {
                 showConfirmation = true
+            } label: {
+                VStack(spacing: 2) {
+                    Text(AppText.text(.moveToTrash))
+                        .font(.system(size: 14, weight: .bold))
+                    Text(AppText.format(.valueSelectedValue, selectedCount, selectedBytes.formattedBytes))
+                        .font(.system(size: 11, weight: .medium))
+                        .opacity(0.9)
+                }
             }
             .buttonStyle(PrimaryActionButtonStyle())
-            .disabled(scanModel.selectedItems.filter { $0.category.section == .cleanupCenter }.isEmpty || scanModel.phase == .cleaning)
+            .disabled(selectedCount == 0 || scanModel.phase == .cleaning)
             .confirmationDialog(
                 AppText.text(.moveSelectedSmartScanItemsToTrash),
                 isPresented: $showConfirmation,
@@ -408,10 +418,7 @@ struct CleanupCenterView: View {
             ) {
                 Button(AppText.text(.moveToTrash), role: .destructive) {
                     Task {
-                        let cleanupItems = scanModel.selectedItems.filter {
-                            $0.category.section == .cleanupCenter
-                        }
-                        await scanModel.clean(cleanupItems)
+                        await scanModel.clean(cleanupSelected)
                     }
                 }
                 Button(AppText.text(.cancel), role: .cancel) {}

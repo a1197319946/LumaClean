@@ -93,6 +93,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case chooseFolderScan
     case chooseItemsToRemoveInCleanup
     case chooseTheDisplayLanguageSystemFollowsThePrimaryMacOsLanguage
+    case clickStartScanToAnalyzeThisModule
     case reviewWithProTools
     case cleaningInProgress
     case cleanup
@@ -345,6 +346,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case safeToRemove
     case safelyReclaimable
     case scanAgain
+    case scanNotStartedYet
     case scanning
     case scanningLocallyOnThisMac
     case scanningValue
@@ -493,6 +495,7 @@ enum AppTextKey: String, CaseIterable, Codable, Sendable {
     case valueReclaimed
     case valueReclaimedSoFar
     case valueSelectedValue
+    case valueItemsSelected
     case valueSelectedYouWillReviewBeforeRemoval
     case valueUsedOfValue
     case versionValue
@@ -923,11 +926,13 @@ enum AppText {
         .reviewInstalledAppsUpdateSourcesAndAssociatedFilesBeforeRemovingAnything: Entry(english: "Review installed apps, update sources, and associated files before removing anything.", simplifiedChinese: "移除前检查已安装应用、更新来源和关联文件。"),
         .reviewLocallySyncedCloudFolders: Entry(english: "Review locally synced cloud folders", simplifiedChinese: "检查本机同步的云文件夹"),
         .reviewNeeded: Entry(english: "Review needed", simplifiedChinese: "需要检查"),
+        .clickStartScanToAnalyzeThisModule: Entry(english: "Click 'Start Scan' to analyze this module and free up space.", simplifiedChinese: "点击“开始扫描”以全面分析此模块并优化空间"),
         .safe: Entry(english: "Safe", simplifiedChinese: "安全项"),
         .safeCleanup: Entry(english: "Safe Cleanup", simplifiedChinese: "安全清理"),
         .safelyReclaimable: Entry(english: "safely reclaimable", simplifiedChinese: "可安全释放"),
         .safeToRemove: Entry(english: "Safe to remove", simplifiedChinese: "可安全移除"),
         .scanAgain: Entry(english: "Scan Again", simplifiedChinese: "重新扫描"),
+        .scanNotStartedYet: Entry(english: "Scan Not Started Yet", simplifiedChinese: "尚未开始扫描"),
         .scanning: Entry(english: "Scanning…", simplifiedChinese: "扫描中…"),
         .scanningLocallyOnThisMac: Entry(english: "Scanning locally on this Mac", simplifiedChinese: "正在这台 Mac 上本地扫描"),
         .scanningValue: Entry(english: "Scanning %@…", simplifiedChinese: "正在扫描 %@…"),
@@ -1032,6 +1037,7 @@ enum AppText {
         .valueReclaimed: Entry(english: "%@ reclaimed", simplifiedChinese: "已释放 %@"),
         .valueReclaimedSoFar: Entry(english: "%@ reclaimed so far", simplifiedChinese: "目前已释放 %@"),
         .valueSelectedValue: Entry(english: "%d selected · %@", simplifiedChinese: "已选择 %d 个 · %@"),
+        .valueItemsSelected: Entry(english: "%d items selected", simplifiedChinese: "已选择 %d 个项目"),
         .valueSelectedYouWillReviewBeforeRemoval: Entry(english: "%@ selected — you will review before removal.", simplifiedChinese: "已选择 %@；移除前仍可再次检查。"),
         .valueUsedOfValue: Entry(english: "%@ used of %@", simplifiedChinese: "已使用 %@，共 %@"),
         .versionValue: Entry(english: "Version %@", simplifiedChinese: "版本 %@"),

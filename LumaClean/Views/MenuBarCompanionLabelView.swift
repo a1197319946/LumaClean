@@ -17,7 +17,7 @@ struct MenuBarCompanionLabelView: View {
     }
 
     var body: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 8) {
             if settings.showCpuInMenuBar {
                 metricBlock(
                     title: .menuBarCpuLabel,
@@ -44,7 +44,7 @@ struct MenuBarCompanionLabelView: View {
                     .font(.system(size: 12, weight: .semibold))
             }
         }
-        .frame(width: 199, height: 22, alignment: .leading)
+        .frame(width: 180, height: 22, alignment: .leading)
         .layoutPriority(1)
         .onAppear {
             monitor.startMonitoring()
@@ -60,34 +60,34 @@ struct MenuBarCompanionLabelView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: -2) {
             Text(AppText.text(title))
-                .font(.system(size: 7.5, weight: .medium, design: .rounded))
+                .font(.system(size: 8.0, weight: .medium, design: .rounded))
             Text(AppText.format(.wholePercentValue, value))
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 11.0, weight: .semibold, design: .rounded))
         }
         .monospacedDigit()
         .lineLimit(1)
-        .frame(width: 36, alignment: .leading)
+        .frame(width: 34, alignment: .leading)
     }
 
     private var networkBlock: some View {
         HStack(spacing: 5) {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Circle()
                     .fill(Color.red)
-                    .frame(width: 6, height: 6)
+                    .frame(width: 4.5, height: 4.5)
                 Circle()
                     .fill(Color.primary)
-                    .frame(width: 6, height: 6)
+                    .frame(width: 4.5, height: 4.5)
             }
             VStack(alignment: .leading, spacing: -2) {
                 Text(formatSpeed(monitor.metrics.downloadBytesPerSec))
                 Text(formatSpeed(monitor.metrics.uploadBytesPerSec))
             }
-            .font(.system(size: 10, weight: .medium, design: .rounded))
+            .font(.system(size: 9.0, weight: .medium, design: .rounded))
             .monospacedDigit()
             .lineLimit(1)
         }
-        .frame(width: 64, alignment: .leading)
+        .frame(width: 58, alignment: .leading)
     }
 
     private var hasVisibleMetrics: Bool {
@@ -139,7 +139,7 @@ final class MenuBarCompanionController: NSObject, ObservableObject {
             return
         }
 
-        let item = NSStatusBar.system.statusItem(withLength: 199)
+        let item = NSStatusBar.system.statusItem(withLength: 180)
         guard let button = item.button else { return }
 
         let labelView = MenuBarPassthroughHostingView(

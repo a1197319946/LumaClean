@@ -12,6 +12,8 @@ final class ScanViewModel: ObservableObject {
     }
 
     @Published private(set) var phase: Phase = .idle
+    @Published private(set) var isSmartScanning: Bool = false
+    @Published private(set) var activeSingleModule: SmartScanModule? = nil
     @Published private(set) var scanProgress: Double = 0
     @Published private(set) var scanProgressStatus: ScanProgressStatus?
     @Published private(set) var moduleStatuses: [SmartScanModuleStatus] = SmartScanModuleStatus.initial
@@ -27,6 +29,11 @@ final class ScanViewModel: ObservableObject {
     @Published var cleanupOutcome: CleanupOutcome?
     @Published private(set) var cleanupProgress: CleanupProgress?
     @Published private(set) var organizerTargetURL = SystemPathResolver.currentUserHomeDirectory
+    @Published var userUnlockedIDs: Set<UUID> = []
+
+    func isScanning(module: SmartScanModule) -> Bool {
+        phase == .scanning && (isSmartScanning || activeSingleModule == module)
+    }
 
     let history: HistoryStore
     let settings: SettingsStore
@@ -234,6 +241,8 @@ final class ScanViewModel: ObservableObject {
 
         scanTask?.cancel()
         phase = .scanning
+        isSmartScanning = false
+        activeSingleModule = .organizer
         scanProgress = 0
         scanProgressStatus = nil
         moduleScanDurations[.organizer] = nil
@@ -267,12 +276,15 @@ final class ScanViewModel: ObservableObject {
                 moduleScanDurations[.organizer] = Date().timeIntervalSince(startedAt)
                 scanProgress = 1
                 scanProgressStatus = nil
+                activeSingleModule = nil
                 phase = .complete
             } catch is CancellationError {
                 scanProgressStatus = nil
+                activeSingleModule = nil
                 phase = items.isEmpty ? .idle : .complete
             } catch {
                 scanProgressStatus = nil
+                activeSingleModule = nil
                 phase = .failed(error.localizedDescription)
             }
         }
@@ -292,6 +304,8 @@ final class ScanViewModel: ObservableObject {
         let knownDynamicTargets = knownDynamicItems.map(\.url)
         scanTask?.cancel()
         phase = .scanning
+        isSmartScanning = false
+        activeSingleModule = module
         moduleScanDurations[module] = nil
         let startedAt = Date()
         let scopedRoots = startAccessingSecurityScopes(scanRoots)
@@ -321,10 +335,13 @@ final class ScanViewModel: ObservableObject {
                 self.refreshModuleSummaries()
                 self.selectedIDs.formUnion(moduleItems.filter { $0.safety == .safe }.map(\.id))
                 self.moduleScanDurations[module] = Date().timeIntervalSince(startedAt)
+                self.activeSingleModule = nil
                 self.phase = .complete
             } catch is CancellationError {
+                self.activeSingleModule = nil
                 self.phase = .idle
             } catch {
+                self.activeSingleModule = nil
                 self.phase = .failed(error.localizedDescription)
             }
         }
@@ -356,6 +373,8 @@ final class ScanViewModel: ObservableObject {
         summary = .empty
         cleanupOutcome = nil
         phase = .scanning
+        isSmartScanning = true
+        activeSingleModule = nil
         let scopedRoots = startAccessingSecurityScopes(scanRoots)
         scanTask = Task { [weak self] in
             guard let self else { return }
@@ -381,6 +400,7 @@ final class ScanViewModel: ObservableObject {
                 }.map(\.id))
                 scanProgress = 1
                 scanProgressStatus = nil
+                isSmartScanning = false
                 phase = .complete
                 history.addScan(ScanActivityRecord(
                     date: output.summary.finishedAt,
@@ -394,12 +414,14 @@ final class ScanViewModel: ObservableObject {
                 moduleStatuses = SmartScanModuleStatus.initial
                 items = []
                 selectedIDs = []
+                isSmartScanning = false
                 phase = .idle
             } catch {
                 scanProgressStatus = nil
                 if let activeIndex = moduleStatuses.firstIndex(where: { $0.phase == .scanning }) {
                     moduleStatuses[activeIndex].phase = .failed(error.localizedDescription)
                 }
+                isSmartScanning = false
                 phase = .failed(error.localizedDescription)
             }
         }
@@ -412,6 +434,8 @@ final class ScanViewModel: ObservableObject {
         moduleStatuses = SmartScanModuleStatus.initial
         items = []
         selectedIDs = []
+        isSmartScanning = false
+        activeSingleModule = nil
         phase = .idle
     }
 
@@ -420,6 +444,8 @@ final class ScanViewModel: ObservableObject {
         scanTask = nil
         scanProgressStatus = nil
         refreshModuleSummaries()
+        isSmartScanning = false
+        activeSingleModule = nil
         phase = items.isEmpty ? .idle : .complete
     }
 
@@ -469,9 +495,7 @@ final class ScanViewModel: ObservableObject {
     func select(_ requestedItems: [ScanItem]) {
         let validIDs = Set(items.map(\.id))
         for item in requestedItems
-            where validIDs.contains(item.id)
-                && item.safety != .protected
-                && !settings.isProtected(item.url) {
+            where validIDs.contains(item.id) && !isProtected(item) {
             selectedIDs.insert(item.id)
         }
     }
@@ -480,12 +504,28 @@ final class ScanViewModel: ObservableObject {
         selectedIDs.subtract(requestedItems.map(\.id))
     }
 
+    func isProtected(_ item: ScanItem) -> Bool {
+        if userUnlockedIDs.contains(item.id) {
+            return false
+        }
+        return item.safety == .protected || settings.isProtected(item.url)
+    }
+
     func toggleProtection(_ item: ScanItem) {
-        settings.toggleProtection(for: item.url)
-        selectedIDs.remove(item.id)
+        if isProtected(item) {
+            userUnlockedIDs.insert(item.id)
+            if settings.isProtected(item.url) {
+                settings.toggleProtection(for: item.url)
+            }
+        } else {
+            userUnlockedIDs.remove(item.id)
+            settings.toggleProtection(for: item.url)
+            selectedIDs.remove(item.id)
+        }
     }
 
     func clearProtectedItems() {
+        userUnlockedIDs.removeAll()
         settings.clearProtectedPaths()
     }
 
@@ -777,5 +817,25 @@ final class ScanViewModel: ObservableObject {
                 ? .needsReview
                 : .complete
         }
+    }
+}
+
+extension ScanViewModel {
+    func injectSampleDataForRendering(_ sampleItems: [ScanItem]) {
+        let bytes = sampleItems.reduce(Int64(0)) { $0 + $1.size }
+        self.items = sampleItems
+        self.selectedIDs = Set(sampleItems.map(\.id))
+        self.phase = .complete
+        self.summary = ScanSummary(
+            rootName: "Macintosh HD",
+            filesScanned: 142580,
+            totalBytesScanned: bytes,
+            safeBytes: bytes,
+            reviewBytes: 0,
+            protectedBytes: 0,
+            startedAt: Date().addingTimeInterval(-2),
+            finishedAt: Date()
+        )
+        refreshModuleSummaries()
     }
 }

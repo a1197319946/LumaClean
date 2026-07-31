@@ -45,8 +45,21 @@ struct StartupManagerView: View {
         VStack(spacing: 0) {
             headerBar
             Divider()
-            if scanModel.phase == .scanning {
-                scanningState
+            if scanModel.isScanning(module: .startup) {
+                UnifiedModuleScanningView(
+                    module: .startup,
+                    progressStatus: scanModel.scanProgressStatus,
+                    fractionCompleted: scanModel.scanProgress,
+                    onCancel: { scanModel.cancelScan() }
+                )
+            } else if scanModel.items(in: .startup).isEmpty && scanModel.moduleScanDurations[.startup] == nil {
+                UnifiedNotScannedView(
+                    title: AppText.text(.startupManager),
+                    description: AppText.text(.loginItemsAndBackgroundAgents),
+                    icon: "bolt",
+                    accentColor: LumaStyle.amber,
+                    onStartScan: { scanModel.startModuleScan(.startup) }
+                )
             } else if !scanModel.hasSystemScanAccess {
                 emptyPermissionState
             } else {
@@ -69,32 +82,10 @@ struct StartupManagerView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            HStack(spacing: 12) {
-                if let duration = scanModel.moduleScanDurations[.startup],
-                   scanModel.phase != .scanning {
-                    Text(AppText.format(
-                        .scanCompletedInValueSeconds,
-                        duration
-                    ))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                }
-                Button(AppText.text(.openLoginItemSettings)) {
-                    SystemSettingsNavigator.openLoginItems()
-                }
-                .buttonStyle(.bordered)
-
-                let buttonTitleKey: AppTextKey = scanModel.items(in: .startup).isEmpty ? .startScan : .scanAgain
-                Button {
-                    scanModel.startModuleScan(.startup)
-                } label: {
-                    Text(AppText.text(buttonTitleKey))
-                        .foregroundStyle(.white)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(LumaStyle.cobalt)
-                .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
+            Button(AppText.text(.openLoginItemSettings)) {
+                SystemSettingsNavigator.openLoginItems()
             }
+            .buttonStyle(.bordered)
         }
         .padding(.horizontal, 32)
         .padding(.vertical, 22)
@@ -130,10 +121,13 @@ struct StartupManagerView: View {
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .background(activeTab == tab ? LumaStyle.cobalt : Color.clear)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
                 }
                 Spacer()
             }
@@ -260,23 +254,36 @@ struct StartupManagerView: View {
     }
 
     private var bottomActionBar: some View {
-        HStack {
-            let startupSelected = scanModel.selectedItems.filter { $0.category == activeTab.category }
-            Text(AppText.format(.valueSelectedValue,
-                startupSelected.count,
-                startupSelected.reduce(0) { $0 + $1.size }.formattedBytes
-            ))
-            .font(.subheadline.weight(.semibold))
+        let startupSelected = scanModel.selectedItems.filter { $0.category == activeTab.category }
+        let selectedCount = startupSelected.count
 
+        return HStack(spacing: 12) {
             Spacer()
+
+            Button {
+                scanModel.startModuleScan(.startup)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(AppText.text(.scanAgain))
+                }
+            }
+            .buttonStyle(SecondaryActionButtonStyle())
+            .disabled(scanModel.phase == .scanning || scanModel.phase == .cleaning)
 
             Button {
                 showConfirmation = true
             } label: {
-                Text(AppText.text(.remove))
+                VStack(spacing: 2) {
+                    Text(AppText.text(.remove))
+                        .font(.system(size: 14, weight: .bold))
+                    Text(AppText.format(.valueItemsSelected, selectedCount))
+                        .font(.system(size: 11, weight: .medium))
+                        .opacity(0.9)
+                }
             }
             .buttonStyle(PrimaryActionButtonStyle())
-            .disabled(startupSelected.isEmpty || scanModel.phase == .cleaning)
+            .disabled(selectedCount == 0 || scanModel.phase == .cleaning)
             .confirmationDialog(
                 AppText.text(.remove),
                 isPresented: $showConfirmation,

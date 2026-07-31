@@ -8,6 +8,7 @@ struct ItemListView: View {
     var itemFilter: (ScanItem) -> Bool = { _ in true }
     var descriptionOverride: String? = nil
     var hideHeader: Bool = false
+    var hideSelectionMenu: Bool = false
     @State private var searchText = ""
     @State private var showConfirmation = false
 
@@ -30,10 +31,30 @@ struct ItemListView: View {
                 header
                 Divider()
             }
-            if scanModel.phase == .scanning {
-                scanningState
+            let module = categories.first?.section.module
+            if let module, scanModel.isScanning(module: module) {
+                UnifiedModuleScanningView(
+                    module: module,
+                    progressStatus: scanModel.scanProgressStatus,
+                    fractionCompleted: scanModel.scanProgress,
+                    onCancel: { scanModel.cancelScan() }
+                )
             } else if !scanModel.hasSystemScanAccess {
                 emptyPermissionState
+            } else if visibleItems.isEmpty && (module == nil || scanModel.moduleScanDurations[module!] == nil) {
+                UnifiedNotScannedView(
+                    title: title,
+                    description: categoryDescription,
+                    icon: categories.first?.section.symbol ?? "shield.checkerboard",
+                    accentColor: LumaStyle.violet,
+                    onStartScan: {
+                        if let module {
+                            scanModel.startModuleScan(module)
+                        } else {
+                            scanModel.startScan()
+                        }
+                    }
+                )
             } else if visibleItems.isEmpty {
                 emptyResultsState
             } else {
@@ -54,34 +75,8 @@ struct ItemListView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 8) {
-                if let module = categories.first?.section.module,
-                   let duration = scanModel.moduleScanDurations[module],
-                   scanModel.phase != .scanning {
-                    Text(AppText.format(
-                        .scanCompletedInValueSeconds,
-                        duration
-                    ))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                }
-                let buttonTitleKey: AppTextKey = visibleItems.isEmpty ? .startScan : .scanAgain
-                Button {
-                    if let module = categories.first?.section.module {
-                        scanModel.startModuleScan(module)
-                    } else {
-                        scanModel.startScan()
-                    }
-                } label: {
-                    Text(AppText.text(buttonTitleKey))
-                        .foregroundStyle(.white)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(LumaStyle.cobalt)
-                .disabled(!scanModel.hasSystemScanAccess || scanModel.phase == .scanning || scanModel.phase == .cleaning)
-                if let secondaryHeaderAction {
-                    secondaryHeaderAction
-                }
+            if let secondaryHeaderAction {
+                secondaryHeaderAction
             }
         }
         .padding(.horizontal, 36)
@@ -89,40 +84,113 @@ struct ItemListView: View {
     }
 
     private var itemList: some View {
-        List {
-            ForEach(visibleItems) { item in
-                FileItemRow(item: item)
+        let grouped = Dictionary(grouping: visibleItems, by: \.category)
+        let activeCategories = categories.filter { grouped[$0]?.isEmpty == false }
+
+        return List {
+            ForEach(activeCategories) { category in
+                if let itemsInCategory = grouped[category], !itemsInCategory.isEmpty {
+                    Section {
+                        ForEach(itemsInCategory) { item in
+                            FileItemRow(item: item)
+                        }
+                    } header: {
+                        HStack {
+                            Text(category.title)
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            let catSize = itemsInCategory.reduce(Int64(0)) { $0 + $1.size }
+                            Text("\(itemsInCategory.count) 项 · \(catSize.formattedBytes)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                }
             }
         }
-        .listStyle(.inset)
+        .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
     }
 
-    private var actionBar: some View {
-        HStack(spacing: 14) {
-            selectionMenu
-            Text(AppText.format(.valueSelectedValue,
-                selectedVisibleItems.count,
-                selectedVisibleItems.reduce(Int64(0)) {
-                    $0 + $1.size
-                }.formattedBytes
-            ))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button(AppText.text(.moveToTrash)) { showConfirmation = true }
-                .buttonStyle(PrimaryActionButtonStyle())
-                .disabled(selectedVisibleItems.isEmpty || scanModel.phase == .cleaning)
-                .accessibilityIdentifier("moveToTrash")
-                .confirmationDialog(AppText.text(.moveSelectedItemsToTrash), isPresented: $showConfirmation, titleVisibility: .visible) {
-                    Button(AppText.format(.moveValueItemsToTrash, selectedVisibleItems.count), role: .destructive) {
-                        Task {
-                            await scanModel.clean(selectedVisibleItems)
+    private var selectionButton: some View {
+        let nonProtectedVisible = visibleItems.filter { !scanModel.isProtected($0) }
+        let hasSelected = !selectedVisibleItems.isEmpty
+        let isAllSelected = !nonProtectedVisible.isEmpty && nonProtectedVisible.allSatisfy { scanModel.selectedIDs.contains($0.id) }
+
+        return Button {
+            if isAllSelected || (nonProtectedVisible.isEmpty && hasSelected) {
+                scanModel.deselect(visibleItems)
+            } else {
+                if nonProtectedVisible.isEmpty {
+                    for item in visibleItems {
+                        if scanModel.isProtected(item) {
+                            scanModel.toggleProtection(item)
                         }
                     }
-                    Button(AppText.text(.cancel), role: .cancel) { }
-                } message: {
-                    Text(AppText.text(.nothingIsPermanentlyDeletedYouCanRestoreItemsFromTrash))
+                    scanModel.select(visibleItems)
+                } else {
+                    scanModel.select(nonProtectedVisible)
                 }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: (isAllSelected || (nonProtectedVisible.isEmpty && hasSelected)) ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 11, weight: .semibold))
+                Text((isAllSelected || (nonProtectedVisible.isEmpty && hasSelected)) ? AppText.text(.deselectAll) : AppText.text(.selectAll))
+                    .font(.system(size: 12, weight: .medium))
+            }
+        }
+        .buttonStyle(SmallSecondaryButtonStyle())
+    }
+
+    private var actionBar: some View {
+        let module = categories.first?.section.module
+        let selectedCount = selectedVisibleItems.count
+        let selectedBytes = selectedVisibleItems.reduce(Int64(0)) { $0 + $1.size }
+
+        return HStack(spacing: 12) {
+            if !hideSelectionMenu {
+                selectionButton
+            }
+            Spacer()
+
+            if let module {
+                Button {
+                    scanModel.startModuleScan(module)
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.triangle.2.circlepath")
+                        Text(AppText.text(.scanAgain))
+                    }
+                }
+                .buttonStyle(SecondaryActionButtonStyle())
+                .disabled(scanModel.phase == .scanning || scanModel.phase == .cleaning)
+            }
+
+            Button { showConfirmation = true } label: {
+                VStack(spacing: 2) {
+                    Text(AppText.text(.moveToTrash))
+                        .font(.system(size: 14, weight: .bold))
+                    Text(AppText.format(.valueSelectedValue, selectedCount, selectedBytes.formattedBytes))
+                        .font(.system(size: 11, weight: .medium))
+                        .opacity(0.9)
+                }
+            }
+            .buttonStyle(PrimaryActionButtonStyle())
+            .disabled(selectedVisibleItems.isEmpty || scanModel.phase == .cleaning)
+            .accessibilityIdentifier("moveToTrash")
+            .confirmationDialog(AppText.text(.moveSelectedItemsToTrash), isPresented: $showConfirmation, titleVisibility: .visible) {
+                Button(AppText.format(.moveValueItemsToTrash, selectedVisibleItems.count), role: .destructive) {
+                    Task {
+                        await scanModel.clean(selectedVisibleItems)
+                    }
+                }
+                Button(AppText.text(.cancel), role: .cancel) { }
+            } message: {
+                Text(AppText.text(.nothingIsPermanentlyDeletedYouCanRestoreItemsFromTrash))
+            }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
@@ -133,30 +201,44 @@ struct ItemListView: View {
         let hasSelection = !selectedVisibleItems.isEmpty
 
         return Menu {
-            ForEach(categories) { category in
-                Section {
-                    Button {
-                        scanModel.select(
-                            visibleItems.filter { $0.category == category }
-                        )
-                    } label: {
-                        Label(
-                            AppText.text(.selectAll),
-                            systemImage: "checkmark.circle"
-                        )
+            Button {
+                scanModel.select(visibleItems)
+            } label: {
+                Label(AppText.text(.selectAll), systemImage: "checkmark.circle.fill")
+            }
+            Button {
+                scanModel.deselect(visibleItems)
+            } label: {
+                Label(AppText.text(.deselectAll), systemImage: "circle")
+            }
+
+            if categories.count > 1 {
+                Divider()
+                ForEach(categories) { category in
+                    Section {
+                        Button {
+                            scanModel.select(
+                                visibleItems.filter { $0.category == category }
+                            )
+                        } label: {
+                            Label(
+                                AppText.text(.selectAll),
+                                systemImage: "checkmark.circle"
+                            )
+                        }
+                        Button {
+                            scanModel.deselect(
+                                visibleItems.filter { $0.category == category }
+                            )
+                        } label: {
+                            Label(
+                                AppText.text(.deselectAll),
+                                systemImage: "circle"
+                            )
+                        }
+                    } header: {
+                        Text(category.title)
                     }
-                    Button {
-                        scanModel.deselect(
-                            visibleItems.filter { $0.category == category }
-                        )
-                    } label: {
-                        Label(
-                            AppText.text(.deselectAll),
-                            systemImage: "circle"
-                        )
-                    }
-                } header: {
-                    Text(category.title)
                 }
             }
         } label: {
@@ -272,19 +354,36 @@ private struct FileItemRow: View {
     @EnvironmentObject private var scanModel: ScanViewModel
     let item: ScanItem
 
-    private var isProtected: Bool {
+    private var isOriginallyProtected: Bool {
         item.safety == .protected || scanModel.settings.isProtected(item.url)
+    }
+
+    private var isUnlocked: Bool {
+        scanModel.userUnlockedIDs.contains(item.id)
+    }
+
+    private var isProtected: Bool {
+        scanModel.isProtected(item)
+    }
+
+    private var isSelected: Bool {
+        scanModel.selectedIDs.contains(item.id)
     }
 
     var body: some View {
         HStack(spacing: 14) {
-            Button { scanModel.toggleSelection(item) } label: {
+            Button {
+                if isProtected {
+                    scanModel.toggleProtection(item)
+                } else {
+                    scanModel.toggleSelection(item)
+                }
+            } label: {
                 Image(systemName: selectionSymbol)
                     .font(.title3)
-                    .foregroundStyle(isProtected ? Color.secondary : safetyColor)
+                    .foregroundStyle(selectionColor)
             }
             .buttonStyle(.plain)
-            .disabled(isProtected)
             .accessibilityLabel(
                 AppText.format(
                     isProtected ? .protectedValue : .toggleValue,
@@ -329,7 +428,7 @@ private struct FileItemRow: View {
                 ) {
                     scanModel.toggleProtection(item)
                 }
-                .disabled(item.safety == .protected)
+                .disabled(item.safety == .protected && !isUnlocked)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
@@ -339,7 +438,9 @@ private struct FileItemRow: View {
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .onTapGesture {
-            if !isProtected {
+            if isProtected {
+                scanModel.toggleProtection(item)
+            } else {
                 scanModel.toggleSelection(item)
             }
         }
@@ -348,8 +449,17 @@ private struct FileItemRow: View {
     }
 
     private var selectionSymbol: String {
-        if isProtected { return "lock.circle.fill" }
-        return scanModel.selectedIDs.contains(item.id) ? "checkmark.circle.fill" : "circle"
+        if isProtected {
+            return "lock.fill"
+        }
+        return isSelected ? "checkmark.circle.fill" : "circle"
+    }
+
+    private var selectionColor: Color {
+        if isProtected {
+            return LumaStyle.amber
+        }
+        return isSelected ? LumaStyle.cobalt : Color.secondary
     }
 
     private var safetyColor: Color {

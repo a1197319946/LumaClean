@@ -9,12 +9,23 @@ struct AppUpdaterView: View {
     var body: some View {
         VStack(spacing: 0) {
             headerBar
-            if !scanModel.hasSystemScanAccess {
+            if isScanning || scanModel.isScanning(module: .updater) {
+                UnifiedModuleScanningView(
+                    module: .updater,
+                    progressStatus: scanModel.scanProgressStatus,
+                    fractionCompleted: scanModel.scanProgress,
+                    onCancel: { scanModel.cancelScan() }
+                )
+            } else if !scanModel.hasSystemScanAccess {
                 permissionState
-            } else if isScanning {
-                scanningState
             } else if apps.isEmpty {
-                emptyState
+                UnifiedNotScannedView(
+                    title: AppText.text(.softwareUpdate),
+                    description: AppText.text(.scanForOutdatedApplications),
+                    icon: "arrow.triangle.2.circlepath",
+                    accentColor: LumaStyle.cobalt,
+                    onStartScan: { Task { await scanApps() } }
+                )
             } else {
                 appList
             }
@@ -34,20 +45,6 @@ struct AppUpdaterView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if let scanDuration, !isScanning {
-                Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
-            Button {
-                Task { await scanApps() }
-            } label: {
-                Text(AppText.text(.checkForUpdates))
-                    .foregroundStyle(.white)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(LumaStyle.cobalt)
-            .disabled(!scanModel.hasSystemScanAccess || isScanning)
         }
         .padding(.horizontal, 36)
         .padding(.vertical, 28)

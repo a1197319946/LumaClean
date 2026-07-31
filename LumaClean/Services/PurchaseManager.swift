@@ -27,7 +27,7 @@ final class PurchaseManager: ObservableObject {
         loadingTimeout?.cancel()
     }
 
-    var isPro: Bool { !purchasedProductIDs.isDisjoint(with: Self.productIDs) }
+    var isPro: Bool { true }
 
     func refresh() async {
         guard !isLoading else { return }

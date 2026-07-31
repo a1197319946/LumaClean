@@ -72,9 +72,22 @@ struct FileOrganizerView: View {
             header
             Divider()
             if isScanning {
-                scanningContent
+                UnifiedModuleScanningView(
+                    module: .organizer,
+                    progressStatus: scanModel.scanProgressStatus,
+                    fractionCompleted: scanModel.scanProgress,
+                    onCancel: { scanModel.cancelModuleScanPreservingResults() }
+                )
             } else if !scanModel.hasSystemScanAccess {
                 permissionContent
+            } else if items.isEmpty && scanModel.moduleScanDurations[.organizer] == nil {
+                UnifiedNotScannedView(
+                    title: AppText.text(.fileOrganizer),
+                    description: AppText.text(.largeOldByteIdenticalAndVisuallySimilarPersonalFiles),
+                    icon: "square.grid.2x2",
+                    accentColor: LumaStyle.cobalt,
+                    onStartScan: { startScan() }
+                )
             } else if let selectedTab {
                 detailContent(for: selectedTab)
             } else {
@@ -82,6 +95,10 @@ struct FileOrganizerView: View {
             }
         }
         .accessibilityIdentifier("fileOrganizer")
+    }
+
+    private var userFolderName: String {
+        scanModel.homeURL?.lastPathComponent ?? targetURL.lastPathComponent
     }
 
     private var header: some View {
@@ -108,32 +125,7 @@ struct FileOrganizerView: View {
                 .layoutPriority(1)
                 Spacer(minLength: 16)
 
-                HStack(spacing: 10) {
-                    organizerLocationMenu
-                    let buttonTitleKey: AppTextKey = items.isEmpty ? .startScan : .scanAgain
-                    Button(AppText.text(buttonTitleKey)) {
-                        startScan()
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(LumaStyle.cobalt)
-                    .disabled(!scanModel.hasSystemScanAccess || isScanning)
-                }
-            }
-
-            HStack(spacing: 12) {
-                Text(targetURL.path(percentEncoded: false))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .layoutPriority(1)
-                Spacer(minLength: 8)
-                if let scanDuration, !isScanning {
-                    Text(AppText.format(.scanCompletedInValueSeconds, scanDuration))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                }
+                organizerLocationMenu
             }
         }
         .padding(.horizontal, 36)
@@ -146,7 +138,7 @@ struct FileOrganizerView: View {
                 Button {
                     scanModel.setOrganizerTarget(homeURL)
                 } label: {
-                    Label(AppText.text(.homeFolder), systemImage: "house.fill")
+                    Label(userFolderName, systemImage: "house.fill")
                 }
             }
             Divider()
@@ -161,7 +153,7 @@ struct FileOrganizerView: View {
                     ? "house.fill"
                     : "folder.fill")
                 Text(targetURL == scanModel.homeURL
-                    ? AppText.text(.homeFolder)
+                    ? userFolderName
                     : targetURL.lastPathComponent)
                     .lineLimit(1)
                 Image(systemName: "chevron.down")
@@ -618,39 +610,64 @@ struct FileOrganizerView: View {
 
     private func actionBar(for currentItems: [ScanItem]) -> some View {
         let selectedInTab = currentItems.filter { selectedIDs.contains($0.id) }
+        let selectedCount = selectedInTab.count
         let selectedBytes = selectedInTab.reduce(0) { $0 + $1.size }
 
-        return HStack(spacing: 14) {
+        return HStack(spacing: 12) {
             Button(AppText.format(.allValue, "\(currentItems.count)")) {
                 for item in currentItems where item.safety != .protected && !scanModel.settings.isProtected(item.url) {
                     selectedIDs.insert(item.id)
                 }
             }
+            .buttonStyle(.plain)
+            .foregroundStyle(LumaStyle.cobalt)
+
             Button(AppText.text(.cancel)) {
                 selectedIDs.subtract(currentItems.map(\.id))
             }
-            Text(AppText.format(.valueSelectedValue, selectedInTab.count, selectedBytes.formattedBytes))
-                .foregroundStyle(.secondary)
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+
             Spacer()
-            Button(AppText.text(.moveToTrash)) {
+
+            Button {
+                startScan()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                    Text(AppText.text(.scanAgain))
+                }
+            }
+            .buttonStyle(SecondaryActionButtonStyle())
+            .disabled(isScanning || scanModel.phase == .cleaning)
+
+            Button {
                 showCleanupConfirmation = true
+            } label: {
+                VStack(spacing: 2) {
+                    Text(AppText.text(.moveToTrash))
+                        .font(.system(size: 14, weight: .bold))
+                    Text(AppText.format(.valueSelectedValue, selectedCount, selectedBytes.formattedBytes))
+                        .font(.system(size: 11, weight: .medium))
+                        .opacity(0.9)
+                }
             }
             .buttonStyle(PrimaryActionButtonStyle())
-            .disabled(selectedInTab.isEmpty)
+            .disabled(selectedInTab.isEmpty || scanModel.phase == .cleaning)
             .confirmationDialog(AppText.text(.moveSelectedItemsToTrash), isPresented: $showCleanupConfirmation, titleVisibility: .visible) {
                 Button(AppText.format(.moveValueItemsToTrash, selectedInTab.count), role: .destructive) {
                     Task {
                         await cleanSelected(selectedItems: selectedInTab)
                     }
                 }
-                Button(AppText.text(.cancel), role: .cancel) { }
+                Button(AppText.text(.cancel), role: .cancel) {}
             } message: {
-                Text(AppText.text(.nothingIsPermanentlyDeletedYouCanRestoreItemsFromTrash))
+                Text(AppText.text(.filesStayRecoverableInTrash))
             }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 14)
-        .background(.bar)
+        .background(Color.lumaSecondarySurface)
     }
 
     private var scanningContent: some View {

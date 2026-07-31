@@ -28,6 +28,7 @@
 		45D602254D98AEDE01CEA48C /* CleanupProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6159D692376C774DAF15517E /* CleanupProgressView.swift */; };
 		4A91C2AB0993B4E9E7AFA716 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = AAB31A499140BEA90BE18EF1 /* InfoPlist.strings */; };
 		548D62B6F9E6E0C65A05F130 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 825EC7D3243B73E18097AC76 /* PrivacyInfo.xcprivacy */; };
+		71BDD99CADB703FE56FD3434 /* UnifiedScanComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1EDC0C582A97A44DDF96B6B /* UnifiedScanComponents.swift */; };
 		73F67F50B425FD96FF029A05 /* FeatureModuleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690844C697C7B5064469B7B5 /* FeatureModuleViews.swift */; };
 		7713A4E57E60222E73D9B941 /* SpaceMapViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E26EA135AE713BBA6C91BA3 /* SpaceMapViewModel.swift */; };
 		7E58E19593D2227D1A3FAACA /* FileScanServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A760A6A4A1BFEB2BC9D205B /* FileScanServiceTests.swift */; };
@@ -125,6 +126,7 @@
 		C9EACCBE80E465D2FA6ABFDE /* ApplicationInventoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationInventoryService.swift; sourceTree = "<group>"; };
 		CC5ECF94A8106EA22A546814 /* ScanModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanModels.swift; sourceTree = "<group>"; };
 		DBBED2F9023EC2032DC5442F /* MenuBarCompanionLabelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarCompanionLabelView.swift; sourceTree = "<group>"; };
+		E1EDC0C582A97A44DDF96B6B /* UnifiedScanComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedScanComponents.swift; sourceTree = "<group>"; };
 		E711AA434AD3E1368CCF38F3 /* ScanViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanViewModel.swift; sourceTree = "<group>"; };
 		E882FBC74E2A3F64B21E0A24 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		EEB16C45A07582AFFED18496 /* ExtensionManagerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionManagerService.swift; sourceTree = "<group>"; };
@@ -197,6 +199,7 @@
 				FFBEEEF9B212FE3DCEC4F21C /* SmartScanView.swift */,
 				26736BC08BA926AB6D16064C /* SpaceMapView.swift */,
 				B54C6494FDC681346901E238 /* StartupManagerView.swift */,
+				E1EDC0C582A97A44DDF96B6B /* UnifiedScanComponents.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -481,6 +484,7 @@
 				9B858A8A9B21CB17357E6EA0 /* SystemPathResolver.swift in Sources */,
 				9B2CD1B48096A43478E5E4F9 /* SystemToolModels.swift in Sources */,
 				E36C3DC5198E893DD10BB3C0 /* UITestFixtureFactory.swift in Sources */,
+				71BDD99CADB703FE56FD3434 /* UnifiedScanComponents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

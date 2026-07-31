@@ -15,11 +15,6 @@ struct RootView: View {
                 if let progress = scanModel.cleanupProgress {
                     CleanupProgressView(progress: progress)
                         .transition(.move(edge: .top).combined(with: .opacity))
-                } else if let progress = scanModel.scanProgressStatus,
-                          scanModel.phase == .scanning,
-                          selection != .smartScan {
-                    ScanProgressView(progress: progress)
-                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
                 destination
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

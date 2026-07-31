@@ -56,11 +56,6 @@ struct SidebarView: View {
                     )
                     .tint(LumaStyle.cobalt)
                 }
-                if purchases.isPro {
-                    Label(AppText.text(.proActive), systemImage: "checkmark.seal.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(LumaStyle.jade)
-                }
             }
             .padding(20)
         }
