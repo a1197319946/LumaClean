@@ -75,10 +75,11 @@ struct StartupManagerView: View {
 
     private var headerBar: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(AppText.text(.startupManager))
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
                 Text(AppText.text(.loginItemsAndBackgroundAgents))
+                    .font(.body)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -87,8 +88,8 @@ struct StartupManagerView: View {
             }
             .buttonStyle(.bordered)
         }
-        .padding(.horizontal, 32)
-        .padding(.vertical, 22)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 28)
     }
 
     private var mainContent: some View {

@@ -34,7 +34,6 @@ final class LumaCleanUITests: XCTestCase {
             "security",
             "startup",
             "applications",
-            "updater",
             "organizer"
         ] {
             XCTAssertTrue(
@@ -67,7 +66,6 @@ final class LumaCleanUITests: XCTestCase {
             ("security", "itemList.privacyData"),
             ("startup", "startupManager"),
             ("applications", "applications"),
-            ("updater", "appUpdater"),
             ("organizer", "fileOrganizer"),
             ("spaceMap", "spaceMap"),
             ("settings", "languagePicker")

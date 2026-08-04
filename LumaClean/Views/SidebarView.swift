@@ -22,7 +22,6 @@ struct SidebarView: View {
                     sidebarRow(.startup)
                     sidebarRow(.applications)
                     sidebarRow(.organizer)
-                    sidebarRow(.updater)
                 }
                 Section(AppText.text(.storage)) {
                     sidebarRow(.spaceMap)
@@ -71,18 +70,20 @@ struct SidebarView: View {
     }
 
     private func pinnedSidebarButton(_ section: AppSection) -> some View {
-        Button {
+        let isSelected = selection == section
+        return Button {
             selection = section
         } label: {
             Label(section.title, systemImage: section.symbol)
-                .font(.system(size: 14, weight: selection == section ? .semibold : .regular))
+                .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                .foregroundStyle(isSelected ? Color.white : Color.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
                 .background(
-                    selection == section
-                        ? Color.primary.opacity(0.08)
+                    isSelected
+                        ? LumaStyle.cobalt
                         : Color.clear,
                     in: RoundedRectangle(cornerRadius: 7, style: .continuous)
                 )

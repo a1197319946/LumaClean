@@ -103,8 +103,8 @@ struct FileOrganizerView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 7) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 12) {
                         if selectedTab != nil {
                             Button {
@@ -120,6 +120,7 @@ struct FileOrganizerView: View {
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                     }
                     Text(selectedTab?.subtitle ?? AppText.text(.fileOrganizerDescription))
+                        .font(.body)
                         .foregroundStyle(.secondary)
                 }
                 .layoutPriority(1)
@@ -129,7 +130,7 @@ struct FileOrganizerView: View {
             }
         }
         .padding(.horizontal, 36)
-        .padding(.vertical, 24)
+        .padding(.vertical, 28)
     }
 
     private var organizerLocationMenu: some View {
@@ -615,7 +616,7 @@ struct FileOrganizerView: View {
 
         return HStack(spacing: 12) {
             Button(AppText.format(.allValue, "\(currentItems.count)")) {
-                for item in currentItems where item.safety != .protected && !scanModel.settings.isProtected(item.url) {
+                for item in currentItems where !scanModel.isProtected(item) {
                     selectedIDs.insert(item.id)
                 }
             }
@@ -746,7 +747,7 @@ struct FileOrganizerView: View {
     }
 
     private func toggleSelection(_ item: ScanItem) {
-        guard item.safety != .protected, !scanModel.settings.isProtected(item.url) else { return }
+        guard !scanModel.isProtected(item) else { return }
         if selectedIDs.contains(item.id) {
             selectedIDs.remove(item.id)
         } else {

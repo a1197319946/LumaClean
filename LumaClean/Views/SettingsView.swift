@@ -7,8 +7,11 @@ struct SettingsView: View {
     @State private var legalDocument: LegalDocument?
 
     var body: some View {
-        Form {
-            Section(AppText.text(.language)) {
+        VStack(spacing: 0) {
+            header
+            Divider()
+            Form {
+                Section(AppText.text(.language)) {
                 Picker(AppText.text(.appLanguage), selection: $settings.language) {
                     ForEach(AppLanguage.allCases) { language in
                         Text(language.title).tag(language)
@@ -77,6 +80,22 @@ struct SettingsView: View {
                 .frame(width: 720, height: 640)
         }
         .accessibilityIdentifier("settings")
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(AppText.text(.settings))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                Text(AppText.text(.followTheSystemOrKeepLumacleanInLightOrDarkMode))
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 36)
+        .padding(.vertical, 28)
     }
 
     private var proBanner: some View {

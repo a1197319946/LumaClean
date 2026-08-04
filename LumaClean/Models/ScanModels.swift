@@ -161,7 +161,6 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
     case security
     case startup
     case applications
-    case updater
     case organizer
 
     var id: String { rawValue }
@@ -172,7 +171,6 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
         case .security: return AppText.text(.security)
         case .startup: return AppText.text(.performance)
         case .applications: return AppText.text(.applications)
-        case .updater: return AppText.text(.appUpdater)
         case .organizer: return AppText.text(.fileClutter)
         }
     }
@@ -183,7 +181,6 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
         case .security: return "checkmark.shield"
         case .startup: return "bolt"
         case .applications: return "app.badge"
-        case .updater: return "arrow.triangle.2.circlepath"
         case .organizer: return "square.grid.2x2"
         }
     }
@@ -194,7 +191,6 @@ enum SmartScanModule: String, CaseIterable, Identifiable, Sendable {
         case .security: return .security
         case .startup: return .startup
         case .applications: return .applications
-        case .updater: return .updater
         case .organizer: return .organizer
         }
     }

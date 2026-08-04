@@ -27,12 +27,12 @@ struct SpaceMapView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(AppText.text(.spaceMap))
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
                 Text(AppText.text(.seeHiddenFilesAndLargeFoldersThenDrillDownBeforeDecidingWhatBelongsInTrash))
-                    .font(.subheadline)
+                    .font(.body)
                     .foregroundStyle(.secondary)
                 
                 HStack(spacing: 6) {
@@ -68,8 +68,8 @@ struct SpaceMapView: View {
                 locationMenu
             }
         }
-        .padding(.horizontal, 32)
-        .padding(.vertical, 20)
+        .padding(.horizontal, 36)
+        .padding(.vertical, 28)
     }
 
     private var locationMenu: some View {

@@ -68,7 +68,7 @@ struct ItemListView: View {
 
     private var header: some View {
         HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 34, weight: .bold, design: .rounded))
                 Text(categoryDescription)
                     .font(.body)

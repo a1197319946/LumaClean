@@ -17,18 +17,20 @@ struct OverviewView: View {
                     welcomeState
                 }
             }
-            .padding(.horizontal, LumaStyle.pagePadding)
-            .padding(.vertical, 30)
+            .padding(.horizontal, 36)
+            .padding(.top, 28)
+            .padding(.bottom, 30)
             .frame(maxWidth: 1_180, alignment: .leading)
         }
         .accessibilityIdentifier("overview")
     }
 
     private var pageHeader: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(AppText.text(.overview))
                 .font(.system(size: 34, weight: .bold, design: .rounded))
             Text(AppText.text(.aPassiveViewOfStorageHealthRecentScanResultsAndCleanupActivity))
+                .font(.body)
                 .foregroundStyle(.secondary)
         }
     }
@@ -216,7 +218,6 @@ struct OverviewView: View {
         case .security: return LumaStyle.violet
         case .startup: return LumaStyle.amber
         case .applications: return LumaStyle.cobalt
-        case .updater: return LumaStyle.cobalt
         case .organizer: return .secondary
         }
     }

@@ -979,35 +979,6 @@ final class FileScanServiceTests: XCTestCase {
         )
     }
 
-    func testAppUpdaterFindsNestedAppsAndDoesNotClaimUnknownAppsAreCurrent() async throws {
-        let info: [String: Any] = [
-            "CFBundleName": "Nested App",
-            "CFBundleIdentifier": "com.example.nested",
-            "CFBundleShortVersionString": "1.2.3"
-        ]
-        let plist = try PropertyListSerialization.data(
-            fromPropertyList: info,
-            format: .xml,
-            options: 0
-        )
-        try write(plist, to: "Applications/Utilities/Nested.app/Contents/Info.plist")
-        try write(
-            Data(repeating: 0x51, count: 32_768),
-            to: "Applications/Utilities/Nested.app/Contents/MacOS/Nested"
-        )
-
-        let results = await AppUpdaterService()
-            .scanInstalledApps(within: fixtureURL, checkForUpdates: false)
-
-        let app = try XCTUnwrap(results.first)
-        XCTAssertEqual(results.count, 1)
-        XCTAssertEqual(app.appName, "Nested App")
-        XCTAssertEqual(app.bundleIdentifier, "com.example.nested")
-        XCTAssertEqual(app.currentVersion, "1.2.3")
-        XCTAssertEqual(app.updateStatus, .unavailable)
-        XCTAssertGreaterThan(app.size, 0)
-    }
-
     func testExtensionManagerStaysInsideAuthorizedRootAndMeasuresPackages() async throws {
         try write(
             Data(repeating: 0x61, count: 16_384),

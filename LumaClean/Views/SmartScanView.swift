@@ -28,8 +28,9 @@ struct SmartScanView: View {
                         resultGrid
                     }
                 }
-                .padding(.horizontal, LumaStyle.pagePadding)
-                .padding(.vertical, 30)
+                .padding(.horizontal, 36)
+                .padding(.top, 28)
+                .padding(.bottom, 30)
                 .frame(maxWidth: 1_180, alignment: .leading)
             }
             actionBar
@@ -55,7 +56,7 @@ struct SmartScanView: View {
 
     private var pageHeader: some View {
         HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(headerTitle)
                     .font(.system(size: 34, weight: .bold, design: .rounded))
                     .accessibilityIdentifier(
@@ -64,7 +65,7 @@ struct SmartScanView: View {
                             : "smartScan.headerTitle"
                     )
                 Text(headerSubtitle)
-                    .font(.title3)
+                    .font(.body)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: 760, alignment: .leading)
                 if scanModel.phase == .idle,
@@ -432,7 +433,6 @@ struct SmartScanView: View {
         case .security: return AppText.text(.reviewingLocalSecuritySignals2)
         case .startup: return AppText.text(.checkingStartupAndBackgroundItems)
         case .applications: return AppText.text(.readingApplicationsAndUpdateSources)
-        case .updater: return AppText.text(.scanForOutdatedApplications)
         case .organizer: return AppText.text(.comparingLargeOldDuplicateAndSimilarFiles)
         }
     }
@@ -475,8 +475,6 @@ struct SmartScanView: View {
             return AppText.text(.loginItemsAndBackgroundComponentsThatCanAffectStartup)
         case .applications:
             return AppText.text(.installedApplicationsVersionSourcesAndAssociatedLeftovers)
-        case .updater:
-            return AppText.text(.appUpdaterDescription)
         case .organizer:
             return AppText.text(.largeOldByteIdenticalAndVisuallySimilarPersonalFiles)
         }
@@ -488,7 +486,6 @@ struct SmartScanView: View {
         case .security: return LumaStyle.violet
         case .startup: return LumaStyle.amber
         case .applications: return LumaStyle.cobalt
-        case .updater: return LumaStyle.cobalt
         case .organizer: return .secondary
         }
     }

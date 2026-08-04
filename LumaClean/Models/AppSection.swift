@@ -6,7 +6,6 @@ enum AppSection: String, CaseIterable, Identifiable, Sendable {
     case security
     case startup
     case applications
-    case updater
     case organizer
     case spaceMap
     case upgrade
@@ -21,7 +20,6 @@ enum AppSection: String, CaseIterable, Identifiable, Sendable {
         case .security: return AppText.text(.securityReview)
         case .startup: return AppText.text(.startupManager)
         case .applications: return AppText.text(.applications)
-        case .updater: return AppText.text(.appUpdater)
         case .organizer: return AppText.text(.fileOrganizer)
         case .spaceMap: return AppText.text(.spaceMap)
         case .upgrade: return AppText.text(.lumacleanPro)
@@ -36,7 +34,6 @@ enum AppSection: String, CaseIterable, Identifiable, Sendable {
         case .security: return "checkmark.shield"
         case .startup: return "bolt"
         case .applications: return "app.badge"
-        case .updater: return "arrow.triangle.2.circlepath"
         case .organizer: return "square.grid.2x2"
         case .spaceMap: return "circle.hexagongrid"
         case .upgrade: return "crown.fill"
@@ -51,7 +48,6 @@ enum AppSection: String, CaseIterable, Identifiable, Sendable {
         case .security: return AppText.text(.downloadsExtensionsAndLocalPrivacyData)
         case .startup: return AppText.text(.loginItemsAndBackgroundAgents)
         case .applications: return AppText.text(.installedAppsAndAssociatedLeftovers)
-        case .updater: return AppText.text(.inAppUpdates)
         case .organizer: return AppText.text(.largeOldByteIdenticalAndVisuallySimilarPersonalFiles)
         case .spaceMap: return AppText.text(.drillIntoFolderStorageUsage)
         case .upgrade: return AppText.text(.allProFeaturesAreUnlockedOnThisMac)
@@ -65,7 +61,6 @@ enum AppSection: String, CaseIterable, Identifiable, Sendable {
         case .security: return .security
         case .startup: return .startup
         case .applications: return .applications
-        case .updater: return .updater
         case .organizer: return .organizer
         default: return nil
         }

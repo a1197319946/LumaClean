@@ -572,7 +572,6 @@ actor FileScanService {
         case .security: return .security
         case .startup: return .startup
         case .applications: return .applications
-        case .updater: return .discovering
         case .organizer: return .comparingDuplicates
         }
     }
@@ -867,30 +866,6 @@ actor FileScanService {
         await moduleProgress(.completed(.applications, items: applicationModuleItems))
 
         await moduleProgress(.started(
-            .updater,
-            fileName: root.lastPathComponent,
-            containerPath: root.path(percentEncoded: false)
-        ))
-        let updateInfos = await AppUpdaterService.shared.scanInstalledApps(
-            within: applicationSearchRoots(within: [root]),
-            checkForUpdates: true
-        )
-        let pendingUpdates = updateInfos.filter { $0.isUpdateAvailable }
-        let targetApps = pendingUpdates.isEmpty ? updateInfos : pendingUpdates
-        let updaterItems = targetApps.map { app in
-            ScanItem(
-                url: app.appURL,
-                size: app.size,
-                modifiedAt: nil,
-                category: .appUpdaterCache,
-                safety: .review,
-                reasonKey: .softwareUpdater
-            )
-        }
-        items.append(contentsOf: updaterItems)
-        await moduleProgress(.completed(.updater, items: updaterItems))
-
-        await moduleProgress(.started(
             .organizer,
             fileName: root.lastPathComponent,
             containerPath: root.path(percentEncoded: false)
@@ -1004,31 +979,6 @@ actor FileScanService {
                 progress: progress
             )
             await moduleProgress(.completed(.organizer, items: items))
-            return items
-        }
-        if module == .updater {
-            await moduleProgress(.started(
-                .updater,
-                fileName: AppText.text(.appUpdater),
-                containerPath: primaryRoot.path(percentEncoded: false)
-            ))
-            let updateInfos = await AppUpdaterService.shared.scanInstalledApps(
-                within: applicationSearchRoots(within: scanRoots),
-                checkForUpdates: true
-            )
-            let pendingUpdates = updateInfos.filter { $0.isUpdateAvailable }
-            let targetApps = pendingUpdates.isEmpty ? updateInfos : pendingUpdates
-            let items = targetApps.map { app in
-                ScanItem(
-                    url: app.appURL,
-                    size: app.size,
-                    modifiedAt: nil,
-                    category: .appUpdaterCache,
-                    safety: .review,
-                    reasonKey: .softwareUpdater
-                )
-            }
-            await moduleProgress(.completed(.updater, items: items))
             return items
         }
         guard module == .applications else {
@@ -1152,26 +1102,6 @@ actor FileScanService {
                 within: root,
                 existingRecords: []
             )
-            await moduleProgress(.completed(module, items: items))
-            return items
-
-        case .updater:
-            let updateInfos = await AppUpdaterService.shared.scanInstalledApps(
-                within: applicationSearchRoots(within: [root]),
-                checkForUpdates: true
-            )
-            let pendingUpdates = updateInfos.filter { $0.isUpdateAvailable }
-            let targetApps = pendingUpdates.isEmpty ? updateInfos : pendingUpdates
-            let items = targetApps.map { app in
-                ScanItem(
-                    url: app.appURL,
-                    size: app.size,
-                    modifiedAt: nil,
-                    category: .appUpdaterCache,
-                    safety: .review,
-                    reasonKey: .softwareUpdater
-                )
-            }
             await moduleProgress(.completed(module, items: items))
             return items
 
@@ -2603,7 +2533,6 @@ actor FileScanService {
         case .security: stage = .security
         case .startup: stage = .startup
         case .applications: stage = .applications
-        case .updater: stage = .discovering
         case .organizer: stage = .finalizing
         }
 

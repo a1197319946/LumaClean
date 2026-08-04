@@ -478,12 +478,12 @@ final class ScanViewModel: ObservableObject {
     }
 
     func toggleSelection(_ item: ScanItem) {
-        guard item.safety != .protected, !settings.isProtected(item.url) else { return }
+        guard !isProtected(item) else { return }
         if selectedIDs.contains(item.id) { selectedIDs.remove(item.id) } else { selectedIDs.insert(item.id) }
     }
 
     func selectAll(in category: ScanCategory) {
-        for item in items(in: category) where item.safety != .protected && !settings.isProtected(item.url) {
+        for item in items(in: category) where !isProtected(item) {
             selectedIDs.insert(item.id)
         }
     }
@@ -517,6 +517,7 @@ final class ScanViewModel: ObservableObject {
             if settings.isProtected(item.url) {
                 settings.toggleProtection(for: item.url)
             }
+            selectedIDs.insert(item.id)
         } else {
             userUnlockedIDs.remove(item.id)
             settings.toggleProtection(for: item.url)
@@ -600,8 +601,7 @@ final class ScanViewModel: ObservableObject {
         let selection = items.filter {
             requestedIDs.contains($0.id)
                 && selectedIDs.contains($0.id)
-                && $0.safety != .protected
-                && !settings.isProtected($0.url)
+                && !isProtected($0)
         }
         guard !selection.isEmpty else { return }
         phase = .cleaning
@@ -609,9 +609,38 @@ final class ScanViewModel: ObservableObject {
         let progressVisibleUntil = Date().addingTimeInterval(0.7)
         let roots = deduplicatedRoots(authorizedRoots + sessionAuthorizedRoots)
         let scopedRoots = startAccessingSecurityScopes(roots)
-        defer { Self.stopAccessingSecurityScopes(scopedRoots) }
+        let itemsToTrash = selection.map { item -> ScanItem in
+            if item.safety == .protected {
+                if let reasonKey = item.reasonKey {
+                    return ScanItem(
+                        id: item.id,
+                        url: item.url,
+                        size: item.size,
+                        modifiedAt: item.modifiedAt,
+                        lastAccessedAt: item.lastAccessedAt,
+                        category: item.category,
+                        safety: .review,
+                        reasonKey: reasonKey,
+                        duplicateGroup: item.duplicateGroup
+                    )
+                } else {
+                    return ScanItem(
+                        id: item.id,
+                        url: item.url,
+                        size: item.size,
+                        modifiedAt: item.modifiedAt,
+                        lastAccessedAt: item.lastAccessedAt,
+                        category: item.category,
+                        safety: .review,
+                        reason: item.reason,
+                        duplicateGroup: item.duplicateGroup
+                    )
+                }
+            }
+            return item
+        }
         let outcome = await cleaner.moveToTrash(
-            items: selection,
+            items: itemsToTrash,
             authorizedRoots: roots,
             protectedRuntimeRoots: [Bundle.main.bundleURL]
         ) { [weak self] event in

@@ -2,3 +2,4 @@
 "NSDesktopFolderUsageDescription" = "LumaClean 会扫描你明确授权的个人文件夹，用于找出可移入废纸篓的文件。";
 "NSDocumentsFolderUsageDescription" = "LumaClean 会扫描你明确授权的个人文件夹，用于找出可移入废纸篓的文件。";
 "NSDownloadsFolderUsageDescription" = "LumaClean 会扫描你明确授权的个人文件夹，用于找出可移入废纸篓的文件。";
+"NSAppleMusicUsageDescription" = "LumaClean 扫描并分析你的 Apple Music 音乐资料库与音频文件，用于识别临时音乐缓存、重复音频文件及残留媒体文件，帮助你分析磁盘空间并将不需要的文件移入废纸篓。";

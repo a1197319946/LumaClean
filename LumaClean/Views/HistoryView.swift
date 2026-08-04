@@ -18,11 +18,12 @@ struct HistoryView: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(AppText.text(.activity))
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .accessibilityIdentifier("activity")
                         Text(AppText.text(.aPrivateTotalsOnlyHistoryOfSmartScansAndCompletedCleanups))
+                            .font(.body)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -50,7 +51,9 @@ struct HistoryView: View {
                 }
                 maintenanceCard
             }
-            .padding(36)
+            .padding(.horizontal, 36)
+            .padding(.top, 28)
+            .padding(.bottom, 24)
 
             Divider()
 

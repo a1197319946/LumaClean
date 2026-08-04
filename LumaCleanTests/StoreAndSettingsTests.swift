@@ -228,37 +228,6 @@ final class StoreAndSettingsTests: XCTestCase {
         XCTAssertTrue(HistoryStore(defaults: defaults).scans.isEmpty)
     }
 
-    func testSoftwareUpdaterRestoresTheLastCachedResultWithoutScanning() async throws {
-        let appURL = URL(
-            fileURLWithPath: "/Applications/Cached.app",
-            isDirectory: true
-        )
-        let cached = [
-            AppUpdateInfo(
-                id: appURL.path,
-                appName: "Cached",
-                bundleIdentifier: "app.example.cached",
-                appURL: appURL,
-                currentVersion: "1.0",
-                latestVersion: "1.1",
-                updateStatus: .updateAvailable,
-                size: 1_024,
-                appStoreURL: nil
-            )
-        ]
-        defaults.set(
-            try JSONEncoder().encode(cached),
-            forKey: "appUpdaterResultsV1"
-        )
-
-        let restored = await AppUpdaterService(
-            session: .shared,
-            defaults: defaults
-        ).cachedResults()
-
-        XCTAssertEqual(restored, cached)
-    }
-
     func testScanActivityStoresOnlySummaryData() {
         let history = HistoryStore(defaults: defaults)
         history.addScan(ScanActivityRecord(

@@ -30,6 +30,8 @@
 	<string>LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
 	<string>LumaClean scans the Home folder you explicitly grant to identify files you may want to move to Trash.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>LumaClean accesses your Apple Music library and audio files to scan for temporary music caches, duplicate audio tracks, and orphan media files, helping you review and free up disk space.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 LumaClean Team</string>
 </dict>

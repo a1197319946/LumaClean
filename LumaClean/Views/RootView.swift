@@ -68,8 +68,6 @@ struct RootView: View {
             StartupManagerView()
         case .applications:
             ApplicationManagementView()
-        case .updater:
-            AppUpdaterView()
         case .organizer:
             FileOrganizerView()
         case .spaceMap:
