@@ -183,10 +183,10 @@ struct StartupManagerView: View {
 
                 let tabItems = scanModel.items(in: activeTab.category)
                 if tabItems.isEmpty {
-                    ContentUnavailableView(
+                    LumaUnavailableView(
                         AppText.text(.noItemsFound),
                         systemImage: "checkmark.circle",
-                        description: Text(AppText.text(.noActionNeeded))
+                        description: AppText.text(.noActionNeeded)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -247,7 +247,7 @@ struct StartupManagerView: View {
                         }
                     }
                     .listStyle(.inset)
-                    .scrollContentBackground(.hidden)
+                    .lumaHiddenScrollBackground()
                 }
             }
             .frame(maxWidth: .infinity)

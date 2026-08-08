@@ -101,7 +101,7 @@ struct SpaceMapIndex: Sendable {
         return childIndices.map {
             let node = nodes[$0]
             return SpaceMapItem(
-                url: normalizedDirectory.appending(
+                url: normalizedDirectory.lumaAppending(
                     path: node.name,
                     directoryHint: node.isDirectory ? .isDirectory : .notDirectory
                 ),

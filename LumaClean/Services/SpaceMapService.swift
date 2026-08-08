@@ -196,7 +196,7 @@ actor SpaceMapService {
         let directoryBatchSize = workerLimit * 16
         var completedDirectories = 0
         var maximumProgress = 0.01
-        var lastProgressUpdate = ContinuousClock.now
+        var lastProgressUpdate = Date()
         await progress(maximumProgress)
 
         while !pendingDirectories.isEmpty {
@@ -243,7 +243,7 @@ actor SpaceMapService {
                            directory.url.path == "/System" {
                             continue
                         }
-                        let url = directory.url.appending(
+                        let url = directory.url.lumaAppending(
                             path: entry.name,
                             directoryHint: .isDirectory
                         )
@@ -295,8 +295,8 @@ actor SpaceMapService {
                 }
 
                 completedDirectories += 1
-                let now = ContinuousClock.now
-                if lastProgressUpdate.duration(to: now) >= .milliseconds(120) {
+                let now = Date()
+                if now.timeIntervalSince(lastProgressUpdate) >= 0.12 {
                     let discoveredDirectories = completedDirectories
                         + pendingDirectories.count
                     let completedFraction = Double(completedDirectories)

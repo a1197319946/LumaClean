@@ -39,7 +39,7 @@ struct SpaceMapView: View {
                     Image(systemName: "folder.fill")
                         .font(.caption)
                         .foregroundStyle(LumaStyle.cobalt)
-                    Text(spaceMap.currentURL?.path(percentEncoded: false) ?? AppText.text(.macintoshHd))
+                    Text(spaceMap.currentURL?.path ?? AppText.text(.macintoshHd))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -131,17 +131,17 @@ struct SpaceMapView: View {
                 onCancel: { spaceMap.cancel() }
             )
         case .failed(let message):
-            ContentUnavailableView(AppText.text(.spaceMapCouldNotReadThisFolder),
+            LumaUnavailableView(AppText.text(.spaceMapCouldNotReadThisFolder),
                 systemImage: "exclamationmark.triangle",
-                description: Text(message)
+                description: message
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, 48)
         case .complete:
             if spaceMap.items.isEmpty {
-                ContentUnavailableView(AppText.text(.thisFolderIsEmpty),
+                LumaUnavailableView(AppText.text(.thisFolderIsEmpty),
                     systemImage: "folder",
-                    description: Text(AppText.text(.thereAreNoVisibleOrHiddenItemsToMap))
+                    description: AppText.text(.thereAreNoVisibleOrHiddenItemsToMap)
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.top, 48)
@@ -205,7 +205,7 @@ struct SpaceMapView: View {
                 }
             }
             .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
+            .lumaHiddenScrollBackground()
             .frame(maxWidth: .infinity)
 
             Divider()

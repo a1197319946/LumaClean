@@ -52,7 +52,7 @@ actor CleanupService {
                 let progressItem = CleanupProgressItem(
                     id: item.id,
                     displayName: item.displayName,
-                    containerPath: item.url.deletingLastPathComponent().path(percentEncoded: false),
+                    containerPath: item.url.deletingLastPathComponent().path,
                     position: index + 1,
                     startedAt: .now,
                     state: .active

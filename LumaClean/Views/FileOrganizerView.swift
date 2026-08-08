@@ -449,7 +449,7 @@ struct FileOrganizerView: View {
                             .clipShape(Capsule())
                     }
                 }
-                Text(item.url.deletingLastPathComponent().path(percentEncoded: false))
+                Text(item.url.deletingLastPathComponent().path)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
@@ -496,7 +496,7 @@ struct FileOrganizerView: View {
                 Text(item.displayName)
                     .font(.headline)
                     .lineLimit(2)
-                Text(item.url.deletingLastPathComponent().path(percentEncoded: false))
+                Text(item.url.deletingLastPathComponent().path)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
@@ -578,7 +578,7 @@ struct FileOrganizerView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.displayName).font(.headline).lineLimit(1)
-                Text(item.url.deletingLastPathComponent().path(percentEncoded: false))
+                Text(item.url.deletingLastPathComponent().path)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
@@ -681,7 +681,7 @@ struct FileOrganizerView: View {
             Text(AppText.text(.scanning))
                 .font(.title3.weight(.semibold))
             Text(scanProgressStatus?.currentContainerPath
-                ?? targetURL.path(percentEncoded: false)
+                ?? targetURL.path
             )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -810,19 +810,25 @@ private struct LocalImageThumbnailView: View {
                     securityScopeRoot?.stopAccessingSecurityScopedResource()
                 }
             }
-            image = await Task.detached(priority: .utility) {
-                Self.downsampledImage(
+            let cgImage = await Task.detached(priority: .utility) {
+                Self.downsampledCGImage(
                     at: url,
                     maxPixelSize: maxPixelSize
                 )
             }.value
+            if let cgImage {
+                image = NSImage(
+                    cgImage: cgImage,
+                    size: NSSize(width: cgImage.width, height: cgImage.height)
+                )
+            }
         }
     }
 
-    private nonisolated static func downsampledImage(
+    private nonisolated static func downsampledCGImage(
         at url: URL,
         maxPixelSize: CGFloat
-    ) -> NSImage? {
+    ) -> CGImage? {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithURL(url as CFURL, options) else {
             return nil
@@ -833,16 +839,10 @@ private struct LocalImageThumbnailView: View {
             kCGImageSourceThumbnailMaxPixelSize: max(64, Int(maxPixelSize)),
             kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary
-        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(
+        return CGImageSourceCreateThumbnailAtIndex(
             source,
             0,
             thumbnailOptions
-        ) else {
-            return nil
-        }
-        return NSImage(
-            cgImage: cgImage,
-            size: NSSize(width: cgImage.width, height: cgImage.height)
         )
     }
 }

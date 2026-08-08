@@ -42,7 +42,7 @@ enum CleanupPathPolicy {
             return .denied(AppText.text(.theItemIsOutsideAFolderYouExplicitlyAuthorized))
         }
         if target.pathExtension.lowercased() == "app",
-           fileManager.fileExists(atPath: target.appending(path: "Contents/_MASReceipt/receipt").path) {
+           fileManager.fileExists(atPath: target.lumaAppending(path: "Contents/_MASReceipt/receipt").path) {
             return .denied(AppText.text(.macAppStoreAppsMustBeRemovedInFinderOrLaunchpad))
         }
         return .allowed

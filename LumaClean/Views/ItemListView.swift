@@ -111,7 +111,7 @@ struct ItemListView: View {
             }
         }
         .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
+        .lumaHiddenScrollBackground()
     }
 
     private var selectionButton: some View {
@@ -405,7 +405,7 @@ private struct FileItemRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.displayName).font(.headline).lineLimit(1)
                 Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Text(item.url.deletingLastPathComponent().path(percentEncoded: false))
+                Text(item.url.deletingLastPathComponent().path)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)

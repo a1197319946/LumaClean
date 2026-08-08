@@ -37,7 +37,7 @@ final class PurchaseManager: ObservableObject {
         lastError = nil
         loadingTimeout?.cancel()
         loadingTimeout = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(12))
+            try? await Task.sleep(nanoseconds: 12_000_000_000)
             guard let self, self.refreshID == currentRefreshID, self.isLoading else { return }
             self.isLoading = false
             self.lastError = AppText.text(.theAppStoreTookTooLongToRespondTryAgain)

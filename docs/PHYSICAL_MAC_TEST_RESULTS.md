@@ -5,7 +5,7 @@
 - Hardware: MacBook Air (M1, 8-core CPU, 8 GB memory).
 - OS: macOS 26.5, build 25F71.
 - Toolchain: Xcode 26.5 (17F42), Apple Swift 6.3.2.
-- Shipping target: macOS 14.0 or newer.
+- Shipping target: macOS 12.0 or newer; macOS 12.7.4 still requires final VM or physical-device verification.
 - Final archive: `Archives/LumaClean-1.0.0-release-candidate-v2.xcarchive`.
 
 ## Automated core regression

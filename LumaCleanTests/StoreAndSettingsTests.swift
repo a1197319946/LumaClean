@@ -109,9 +109,9 @@ final class StoreAndSettingsTests: XCTestCase {
 
     func testSystemScanPermissionStoreRestoresStartupDiskAndDerivedLocations() throws {
         let base = FileManager.default.temporaryDirectory
-            .appending(path: "LumaCleanPermissionTests-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let home = base.appending(path: "Home", directoryHint: .isDirectory)
-        let applications = base.appending(path: "Applications", directoryHint: .isDirectory)
+            .lumaAppending(path: "LumaCleanPermissionTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let home = base.lumaAppending(path: "Home", directoryHint: .isDirectory)
+        let applications = base.lumaAppending(path: "Applications", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: applications, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: base) }
@@ -146,10 +146,10 @@ final class StoreAndSettingsTests: XCTestCase {
 
     func testSystemScanPermissionStoreRejectsAnUnrelatedFolder() throws {
         let base = FileManager.default.temporaryDirectory
-            .appending(path: "LumaCleanPermissionBoundary-\(UUID().uuidString)", directoryHint: .isDirectory)
-        let home = base.appending(path: "Home", directoryHint: .isDirectory)
-        let applications = base.appending(path: "Applications", directoryHint: .isDirectory)
-        let unrelated = base.appending(path: "Other", directoryHint: .isDirectory)
+            .lumaAppending(path: "LumaCleanPermissionBoundary-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let home = base.lumaAppending(path: "Home", directoryHint: .isDirectory)
+        let applications = base.lumaAppending(path: "Applications", directoryHint: .isDirectory)
+        let unrelated = base.lumaAppending(path: "Other", directoryHint: .isDirectory)
         for directory in [home, applications, unrelated] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }
@@ -243,6 +243,7 @@ final class StoreAndSettingsTests: XCTestCase {
         XCTAssertEqual(restored.scans.first?.recommendationBytes, 8_192)
     }
 
+    @available(macOS 14.0, *)
     func testStoreKitConfigurationLoadsAndLifetimeEntitlementRestores() async throws {
         do {
             let session = try SKTestSession(configurationFileNamed: "Products")

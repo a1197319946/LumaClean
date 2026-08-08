@@ -74,7 +74,7 @@ final class ScanViewModel: ObservableObject {
             roots.append(applicationsURL)
         }
         if let homeURL {
-            let userApplications = homeURL.appending(
+            let userApplications = homeURL.lumaAppending(
                 path: "Applications",
                 directoryHint: .isDirectory
             )
@@ -93,7 +93,7 @@ final class ScanViewModel: ObservableObject {
                 self.systemAuthorization = SystemScanAuthorization(
                     startupDiskURL: url,
                     homeURL: url,
-                    applicationsURL: url.appending(path: "Applications", directoryHint: .isDirectory)
+                    applicationsURL: url.lumaAppending(path: "Applications", directoryHint: .isDirectory)
                 )
                 self.rootURL = url
                 self.organizerTargetURL = url
@@ -107,7 +107,7 @@ final class ScanViewModel: ObservableObject {
                 self.systemAuthorization = SystemScanAuthorization(
                     startupDiskURL: url,
                     homeURL: url,
-                    applicationsURL: url.appending(path: "Applications", directoryHint: .isDirectory)
+                    applicationsURL: url.lumaAppending(path: "Applications", directoryHint: .isDirectory)
                 )
                 self.rootURL = url
                 self.organizerTargetURL = url

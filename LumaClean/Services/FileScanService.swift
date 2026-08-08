@@ -59,7 +59,7 @@ enum FastDirectorySizer {
             allowingContainerTraversal: false
         ).map { childName, measurement in
             ChildMeasurement(
-                url: root.appending(path: childName),
+                url: root.lumaAppending(path: childName),
                 allocatedBytes: max(0, measurement.allocatedBytes),
                 fileCount: measurement.fileCount
             )
@@ -159,7 +159,7 @@ enum FastDirectorySizer {
                 let firstChildName = directory.firstChildName ?? entry.name
                 guard !firstChildName.isEmpty else { continue }
                 if entry.objectType == UInt32(VDIR.rawValue) {
-                    let childURL = directory.url.appending(
+                    let childURL = directory.url.lumaAppending(
                         path: entry.name,
                         directoryHint: .isDirectory
                     )
@@ -483,7 +483,7 @@ actor FileScanService {
                 completedStageItems: 0,
                 totalStageItems: nil,
                 currentFileName: module.title,
-                currentContainerPath: primaryRoot.path(percentEncoded: false),
+                currentContainerPath: primaryRoot.path,
                 startedAt: startedAt
             ))
 
@@ -544,7 +544,7 @@ actor FileScanService {
             completedStageItems: items.count,
             totalStageItems: items.count,
             currentFileName: AppText.text(.macintoshHd),
-            currentContainerPath: primaryRoot.path(percentEncoded: false),
+            currentContainerPath: primaryRoot.path,
             startedAt: startedAt
         ))
         return ScanOutput(
@@ -589,7 +589,7 @@ actor FileScanService {
         await moduleProgress(.started(
             .cleanup,
             fileName: root.lastPathComponent,
-            containerPath: root.deletingLastPathComponent().path(percentEncoded: false)
+            containerPath: root.deletingLastPathComponent().path
         ))
         await progress(ScanProgressStatus(
             stage: .discovering,
@@ -598,7 +598,7 @@ actor FileScanService {
             completedStageItems: 0,
             totalStageItems: nil,
             currentFileName: root.lastPathComponent,
-            currentContainerPath: root.deletingLastPathComponent().path(percentEncoded: false),
+            currentContainerPath: root.deletingLastPathComponent().path,
             startedAt: startedAt
         ))
 
@@ -646,14 +646,14 @@ actor FileScanService {
                     totalStageItems: nil,
                     currentFileName: target.lastPathComponent,
                     currentContainerPath: target.deletingLastPathComponent()
-                        .path(percentEncoded: false),
+                        .path,
                     startedAt: startedAt
                 ))
                 await moduleProgress(.progressed(
                     .cleanup,
                     fileName: target.lastPathComponent,
                     containerPath: target.deletingLastPathComponent()
-                        .path(percentEncoded: false)
+                        .path
                 ))
                 continue
             }
@@ -716,13 +716,13 @@ actor FileScanService {
                         completedStageItems: visited,
                         totalStageItems: nil,
                         currentFileName: url.lastPathComponent,
-                        currentContainerPath: url.deletingLastPathComponent().path(percentEncoded: false),
+                        currentContainerPath: url.deletingLastPathComponent().path,
                         startedAt: startedAt
                     ))
                     await moduleProgress(.progressed(
                         .cleanup,
                         fileName: url.lastPathComponent,
-                        containerPath: url.deletingLastPathComponent().path(percentEncoded: false)
+                        containerPath: url.deletingLastPathComponent().path
                     ))
                     if !ProcessInfo.processInfo.arguments.contains("--ui-test-fixture") {
                         await Task.yield()
@@ -798,11 +798,11 @@ actor FileScanService {
         await progress(ScanProgressStatus(
             stage: .cleanup, fractionCompleted: 0.44, filesDiscovered: records.count,
             completedStageItems: cleanupItems.count, totalStageItems: cleanupItems.count,
-            currentFileName: root.lastPathComponent, currentContainerPath: root.path(percentEncoded: false), startedAt: startedAt
+            currentFileName: root.lastPathComponent, currentContainerPath: root.path, startedAt: startedAt
         ))
         await moduleProgress(.completed(.cleanup, items: cleanupItems))
 
-        await moduleProgress(.started(.security, fileName: root.lastPathComponent, containerPath: root.path(percentEncoded: false)))
+        await moduleProgress(.started(.security, fileName: root.lastPathComponent, containerPath: root.path))
         let securityItems = try await buildSecurityItems(
             within: root,
             existingRecords: records
@@ -811,11 +811,11 @@ actor FileScanService {
         await progress(ScanProgressStatus(
             stage: .security, fractionCompleted: 0.54, filesDiscovered: records.count,
             completedStageItems: securityItems.count, totalStageItems: securityItems.count,
-            currentFileName: root.lastPathComponent, currentContainerPath: root.path(percentEncoded: false), startedAt: startedAt
+            currentFileName: root.lastPathComponent, currentContainerPath: root.path, startedAt: startedAt
         ))
         await moduleProgress(.completed(.security, items: securityItems))
 
-        await moduleProgress(.started(.startup, fileName: root.lastPathComponent, containerPath: root.path(percentEncoded: false)))
+        await moduleProgress(.started(.startup, fileName: root.lastPathComponent, containerPath: root.path))
         let startupItemsFromScan = classifiedByModule[.startup] ?? []
         let startupItemsFromLocations = scanStartupLocations(within: root)
         var combinedStartupPaths = Set(startupItemsFromScan.map { $0.url.standardizedFileURL.path })
@@ -831,14 +831,14 @@ actor FileScanService {
         await progress(ScanProgressStatus(
             stage: .startup, fractionCompleted: 0.62, filesDiscovered: records.count,
             completedStageItems: startupItems.count, totalStageItems: startupItems.count,
-            currentFileName: root.lastPathComponent, currentContainerPath: root.path(percentEncoded: false), startedAt: startedAt
+            currentFileName: root.lastPathComponent, currentContainerPath: root.path, startedAt: startedAt
         ))
         await moduleProgress(.completed(.startup, items: startupItems))
 
         await moduleProgress(.started(
             .applications,
             fileName: root.lastPathComponent,
-            containerPath: root.path(percentEncoded: false)
+            containerPath: root.path
         ))
         await progress(ScanProgressStatus(
             stage: .applications,
@@ -847,7 +847,7 @@ actor FileScanService {
             completedStageItems: 0,
             totalStageItems: records.filter(\.isApplication).count,
             currentFileName: root.lastPathComponent,
-            currentContainerPath: root.path(percentEncoded: false),
+            currentContainerPath: root.path,
             startedAt: startedAt
         ))
         let applicationItems = records.filter(\.isApplication).map { record in
@@ -868,7 +868,7 @@ actor FileScanService {
         await moduleProgress(.started(
             .organizer,
             fileName: root.lastPathComponent,
-            containerPath: root.path(percentEncoded: false)
+            containerPath: root.path
         ))
         let claimedPaths = Set(items.map { $0.url.standardizedFileURL.path })
         let organizerItems = try await buildOrganizerItems(
@@ -888,7 +888,7 @@ actor FileScanService {
             completedStageItems: items.count,
             totalStageItems: items.count,
             currentFileName: root.lastPathComponent,
-            currentContainerPath: root.path(percentEncoded: false),
+            currentContainerPath: root.path,
             startedAt: startedAt
         ))
 
@@ -912,7 +912,7 @@ actor FileScanService {
             completedStageItems: items.count,
             totalStageItems: items.count,
             currentFileName: root.lastPathComponent,
-            currentContainerPath: root.path(percentEncoded: false),
+            currentContainerPath: root.path,
             startedAt: startedAt
         ))
         return ScanOutput(items: items.sorted { $0.size > $1.size }, summary: summary)
@@ -945,7 +945,7 @@ actor FileScanService {
             await moduleProgress(.started(
                 .organizer,
                 fileName: AppText.text(.fileOrganizer),
-                containerPath: primaryRoot.path(percentEncoded: false)
+                containerPath: primaryRoot.path
             ))
             let searchRoots = organizerSearchRoots(
                 within: scanRoots,
@@ -966,7 +966,7 @@ actor FileScanService {
                     completedStageItems: index + 1,
                     totalStageItems: searchRoots.count,
                     currentFileName: searchRoot.lastPathComponent,
-                    currentContainerPath: searchRoot.path(percentEncoded: false),
+                    currentContainerPath: searchRoot.path,
                     startedAt: startedAt
                 ))
             }
@@ -1020,7 +1020,7 @@ actor FileScanService {
                 completedStageItems: index + 1,
                 totalStageItems: scanRoots.count,
                 currentFileName: root.lastPathComponent,
-                currentContainerPath: root.path(percentEncoded: false),
+                currentContainerPath: root.path,
                 startedAt: startedAt
             ))
         }
@@ -1044,7 +1044,7 @@ actor FileScanService {
         await moduleProgress(.started(
             module,
             fileName: root.lastPathComponent,
-            containerPath: root.deletingLastPathComponent().path(percentEncoded: false)
+            containerPath: root.deletingLastPathComponent().path
         ))
 
         switch module {
@@ -1054,7 +1054,7 @@ actor FileScanService {
                 knownDynamicTargets: knownDynamicTargets,
                 knownDynamicItems: knownDynamicItems
             ) { record, completed, total in
-                let containerPath = record.url.deletingLastPathComponent().path(percentEncoded: false)
+                let containerPath = record.url.deletingLastPathComponent().path
                 await progress(ScanProgressStatus(
                     stage: .cleanup,
                     fractionCompleted: Double(completed) / Double(max(1, total)),
@@ -1162,7 +1162,7 @@ actor FileScanService {
             "Music",
             "Pictures"
         ].map {
-            normalizedHome.appending(path: $0, directoryHint: .isDirectory)
+            normalizedHome.lumaAppending(path: $0, directoryHint: .isDirectory)
         }.filter {
             fileManager.isReadableFile(atPath: $0.path)
         }
@@ -1190,7 +1190,7 @@ actor FileScanService {
                 roots.append(systemApplications)
             }
 
-            let userApplications = homeDirectory.appending(
+            let userApplications = homeDirectory.lumaAppending(
                 path: "Applications",
                 directoryHint: .isDirectory
             )
@@ -1201,7 +1201,7 @@ actor FileScanService {
                 roots.append(userApplications)
             }
 
-            let nestedApplications = normalizedRoot.appending(
+            let nestedApplications = normalizedRoot.lumaAppending(
                 path: "Applications",
                 directoryHint: .isDirectory
             )
@@ -1367,8 +1367,8 @@ actor FileScanService {
         return projectMarkers.contains { marker in
             fileManager.fileExists(
                 atPath: directory
-                    .appending(path: marker)
-                    .path(percentEncoded: false)
+                    .lumaAppending(path: marker)
+                    .path
             )
         }
     }
@@ -1379,7 +1379,7 @@ actor FileScanService {
     ) async throws -> [ScanItem] {
         var records = existingRecords
         if records.isEmpty {
-            let downloads = homeDirectory.appending(
+            let downloads = homeDirectory.lumaAppending(
                 path: "Downloads",
                 directoryHint: .isDirectory
             )
@@ -1401,28 +1401,28 @@ actor FileScanService {
         }
 
         var privacyTargets = [
-            homeDirectory.appending(
+            homeDirectory.lumaAppending(
                 path: "Library/WebKit",
                 directoryHint: .isDirectory
             ),
-            homeDirectory.appending(
+            homeDirectory.lumaAppending(
                 path: "Library/HTTPStorages",
                 directoryHint: .isDirectory
             )
         ]
         let browserRoots = [
-            homeDirectory.appending(
+            homeDirectory.lumaAppending(
                 path: "Library/Application Support/Google/Chrome",
                 directoryHint: .isDirectory
             ),
-            homeDirectory.appending(
+            homeDirectory.lumaAppending(
                 path: "Library/Application Support/Microsoft Edge",
                 directoryHint: .isDirectory
             )
         ]
         for browserRoot in browserRoots {
             for profile in directoryChildren(at: browserRoot) {
-                privacyTargets.append(profile.appending(
+                privacyTargets.append(profile.lumaAppending(
                     path: "Service Worker",
                     directoryHint: .isDirectory
                 ))
@@ -1454,7 +1454,7 @@ actor FileScanService {
         within authorizedRoot: URL
     ) -> [ScanItem] {
         let launchDirectories = [
-            homeDirectory.appending(
+            homeDirectory.lumaAppending(
                 path: "Library/LaunchAgents",
                 directoryHint: .isDirectory
             ),
@@ -1543,20 +1543,20 @@ actor FileScanService {
         }
 
         var aggregateChildrenRoots = [
-            home.appending(path: "Library/Caches", directoryHint: .isDirectory),
-            home.appending(path: "Library/Logs", directoryHint: .isDirectory),
-            home.appending(path: "Library/Developer/Xcode/DerivedData", directoryHint: .isDirectory),
-            home.appending(path: "Library/Developer/Xcode/Archives", directoryHint: .isDirectory),
-            home.appending(path: "Library/Developer/Xcode/iOS DeviceSupport", directoryHint: .isDirectory),
-            home.appending(path: ".cache", directoryHint: .isDirectory),
-            home.appending(path: ".npm", directoryHint: .isDirectory),
-            home.appending(path: ".cocoapods", directoryHint: .isDirectory),
-            home.appending(path: ".gradle", directoryHint: .isDirectory),
-            home.appending(path: ".yarn", directoryHint: .isDirectory),
-            home.appending(path: "Library/pnpm", directoryHint: .isDirectory),
-            home.appending(path: ".Trash", directoryHint: .isDirectory),
-            home.appending(path: "Library/Containers/com.apple.mail/Data/Library/Mail Downloads", directoryHint: .isDirectory),
-            home.appending(path: "Library/Application Support/MobileSync/Backup", directoryHint: .isDirectory)
+            home.lumaAppending(path: "Library/Caches", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Logs", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Developer/Xcode/DerivedData", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Developer/Xcode/Archives", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Developer/Xcode/iOS DeviceSupport", directoryHint: .isDirectory),
+            home.lumaAppending(path: ".cache", directoryHint: .isDirectory),
+            home.lumaAppending(path: ".npm", directoryHint: .isDirectory),
+            home.lumaAppending(path: ".cocoapods", directoryHint: .isDirectory),
+            home.lumaAppending(path: ".gradle", directoryHint: .isDirectory),
+            home.lumaAppending(path: ".yarn", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/pnpm", directoryHint: .isDirectory),
+            home.lumaAppending(path: ".Trash", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Containers/com.apple.mail/Data/Library/Mail Downloads", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Application Support/MobileSync/Backup", directoryHint: .isDirectory)
         ]
 
         if CleanupPathPolicy.isSameOrDescendant(URL(fileURLWithPath: "/Library"), of: root) {
@@ -1632,7 +1632,7 @@ actor FileScanService {
             }
         }
         let installerRecords = try discoverInstallerRecords(
-            root: home.appending(path: "Downloads", directoryHint: .isDirectory),
+            root: home.lumaAppending(path: "Downloads", directoryHint: .isDirectory),
             authorizedRoot: root
         )
         let startingCount = records.reduce(0) { $0 + $1.fileCount }
@@ -1860,11 +1860,11 @@ actor FileScanService {
 
     private func chatCacheDirectories(home: URL) -> [URL] {
         var results: [URL] = []
-        let weChatBase = home.appending(
+        let weChatBase = home.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat",
             directoryHint: .isDirectory
         )
-        let weChatGlobalCaches = home.appending(
+        let weChatGlobalCaches = home.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches",
             directoryHint: .isDirectory
         )
@@ -1877,7 +1877,7 @@ actor FileScanService {
             if !accounts.isEmpty {
                 for account in accounts {
                     for relativePath in ["Message/MessageTemp", "Caches", "Avatar"] {
-                        let target = account.appending(
+                        let target = account.lumaAppending(
                             path: relativePath,
                             directoryHint: .isDirectory
                         )
@@ -1889,7 +1889,7 @@ actor FileScanService {
             }
         }
 
-        let modernWeChatRoot = home.appending(
+        let modernWeChatRoot = home.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files",
             directoryHint: .isDirectory
         )
@@ -1903,7 +1903,7 @@ actor FileScanService {
         ]
         for account in directoryChildren(at: modernWeChatRoot) {
             for relativePath in modernReviewPaths {
-                let target = account.appending(
+                let target = account.lumaAppending(
                     path: relativePath,
                     directoryHint: .isDirectory
                 )
@@ -1920,10 +1920,10 @@ actor FileScanService {
             "Library/Containers/com.tencent.xinWeChat/Data/Documents/cacheDir"
         ]
         results.append(contentsOf: modernGlobalCaches.map {
-            home.appending(path: $0, directoryHint: .isDirectory)
+            home.lumaAppending(path: $0, directoryHint: .isDirectory)
         }.filter { fileManager.fileExists(atPath: $0.path) })
 
-        let dingTalkBase = home.appending(
+        let dingTalkBase = home.lumaAppending(
             path: "Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Application Support/DingTalkMac",
             directoryHint: .isDirectory
         )
@@ -1936,18 +1936,18 @@ actor FileScanService {
             "wukong/file_cache"
         ]
         results.append(contentsOf: fixedDingTalkPaths.map {
-            dingTalkBase.appending(path: $0, directoryHint: .isDirectory)
+            dingTalkBase.lumaAppending(path: $0, directoryHint: .isDirectory)
         }.filter { fileManager.fileExists(atPath: $0.path) })
         for account in directoryChildren(at: dingTalkBase)
             where account.lastPathComponent.hasSuffix("_v2") {
             for relativePath in ["resource_cache", "Sync_v2/cache"] {
-                let cache = account.appending(path: relativePath, directoryHint: .isDirectory)
+                let cache = account.lumaAppending(path: relativePath, directoryHint: .isDirectory)
                 if fileManager.fileExists(atPath: cache.path) {
                     results.append(cache)
                 }
             }
         }
-        let privateCache = home.appending(
+        let privateCache = home.lumaAppending(
             path: "Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Private Documents/CTGlobalCache",
             directoryHint: .isDirectory
         )
@@ -1960,11 +1960,11 @@ actor FileScanService {
     private func browserCacheDirectories(home: URL) -> [URL] {
         var results: [URL] = []
         let browserRoots = [
-            home.appending(
+            home.lumaAppending(
                 path: "Library/Application Support/Google/Chrome",
                 directoryHint: .isDirectory
             ),
-            home.appending(
+            home.lumaAppending(
                 path: "Library/Application Support/Microsoft Edge",
                 directoryHint: .isDirectory
             )
@@ -1973,7 +1973,7 @@ actor FileScanService {
             let profiles = directoryChildren(at: browserRoot)
             for profile in profiles {
                 for relativePath in ["Cache", "Code Cache", "GPUCache", "Service Worker/CacheStorage"] {
-                    let cache = profile.appending(path: relativePath, directoryHint: .isDirectory)
+                    let cache = profile.lumaAppending(path: relativePath, directoryHint: .isDirectory)
                     if fileManager.fileExists(atPath: cache.path) {
                         results.append(cache)
                     }
@@ -2002,7 +2002,7 @@ actor FileScanService {
                     continue
                 }
                 children.append(
-                    root.appending(path: name, directoryHint: .isDirectory)
+                    root.lumaAppending(path: name, directoryHint: .isDirectory)
                 )
             }
             return children
@@ -2087,7 +2087,7 @@ actor FileScanService {
             completedStageItems: 0,
             totalStageItems: nil,
             currentFileName: root.lastPathComponent,
-            currentContainerPath: root.path(percentEncoded: false),
+            currentContainerPath: root.path,
             startedAt: startedAt
         ))
 
@@ -2419,11 +2419,11 @@ actor FileScanService {
 
     private func browserExtensionDirectories(home: URL) -> [URL] {
         let browserRoots = [
-            home.appending(
+            home.lumaAppending(
                 path: "Library/Application Support/Google/Chrome",
                 directoryHint: .isDirectory
             ),
-            home.appending(
+            home.lumaAppending(
                 path: "Library/Application Support/Microsoft Edge",
                 directoryHint: .isDirectory
             )
@@ -2432,7 +2432,7 @@ actor FileScanService {
         for browserRoot in browserRoots {
             let profiles = directoryChildren(at: browserRoot)
             for profile in profiles {
-                let extensions = profile.appending(
+                let extensions = profile.lumaAppending(
                     path: "Extensions",
                     directoryHint: .isDirectory
                 )
@@ -2457,13 +2457,13 @@ actor FileScanService {
         } else if root.lastPathComponent.lowercased() == "applications" {
             searchRoots.append(root)
         } else {
-            searchRoots.append(root.appending(path: "Applications", directoryHint: .isDirectory))
+            searchRoots.append(root.lumaAppending(path: "Applications", directoryHint: .isDirectory))
         }
         if CleanupPathPolicy.isSameOrDescendant(URL(fileURLWithPath: "/Applications"), of: root) {
             searchRoots.append(URL(fileURLWithPath: "/Applications", isDirectory: true))
         }
         if CleanupPathPolicy.isSameOrDescendant(home, of: root) {
-            searchRoots.append(home.appending(path: "Applications", directoryHint: .isDirectory))
+            searchRoots.append(home.lumaAppending(path: "Applications", directoryHint: .isDirectory))
         }
         searchRoots = Array(Dictionary(
             searchRoots
@@ -2554,7 +2554,7 @@ actor FileScanService {
                 let fraction = progressRange.lowerBound
                     + Double(index + 1) / Double(total)
                     * (progressRange.upperBound - progressRange.lowerBound)
-                let containerPath = record.url.deletingLastPathComponent().path(percentEncoded: false)
+                let containerPath = record.url.deletingLastPathComponent().path
                 await progress(ScanProgressStatus(
                     stage: stage,
                     fractionCompleted: fraction,
@@ -2679,7 +2679,7 @@ actor FileScanService {
                         completedStageItems: completed,
                         totalStageItems: records.count,
                         currentFileName: current.url.lastPathComponent,
-                        currentContainerPath: current.url.deletingLastPathComponent().path(percentEncoded: false),
+                        currentContainerPath: current.url.deletingLastPathComponent().path,
                         startedAt: startedAt
                     ))
                 }
@@ -2895,9 +2895,9 @@ actor FileScanService {
     private func scanApplicationLeftovers(within authorizedRoot: URL) throws -> [ScanItem] {
         let home = homeDirectory
         let eligibleRoots = [
-            home.appending(path: "Library/Application Support", directoryHint: .isDirectory),
-            home.appending(path: "Library/Caches", directoryHint: .isDirectory),
-            home.appending(path: "Library/Preferences", directoryHint: .isDirectory)
+            home.lumaAppending(path: "Library/Application Support", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Caches", directoryHint: .isDirectory),
+            home.lumaAppending(path: "Library/Preferences", directoryHint: .isDirectory)
         ].filter {
             CleanupPathPolicy.isSameOrDescendant($0, of: authorizedRoot)
                 && fileManager.fileExists(atPath: $0.path)
@@ -2990,7 +2990,7 @@ actor FileScanService {
 
         // 1. Background Items: LaunchAgents and LaunchDaemons
         var backgroundDirs = [
-            home.appending(path: "Library/LaunchAgents", directoryHint: .isDirectory)
+            home.lumaAppending(path: "Library/LaunchAgents", directoryHint: .isDirectory)
         ].filter(isAuthorized)
         for systemDirectory in [
             URL(fileURLWithPath: "/Library/LaunchAgents", isDirectory: true),
@@ -3069,7 +3069,7 @@ actor FileScanService {
                 return [root]
             }
             return [
-                root.appending(path: "Applications", directoryHint: .isDirectory)
+                root.lumaAppending(path: "Applications", directoryHint: .isDirectory)
             ]
         }
 
@@ -3081,7 +3081,7 @@ actor FileScanService {
             for item in CustomListItems {
                 if let name = item["Name"] as? String {
                     for applicationRoot in applicationRoots {
-                        let appURL = applicationRoot.appending(
+                        let appURL = applicationRoot.lumaAppending(
                             path: "\(name).app",
                             directoryHint: .isDirectory
                         )
@@ -3156,7 +3156,7 @@ actor FileScanService {
         let roots = [
             URL(fileURLWithPath: "/Applications", isDirectory: true),
             homeDirectory
-                .appending(path: "Applications", directoryHint: .isDirectory)
+                .lumaAppending(path: "Applications", directoryHint: .isDirectory)
         ]
         var index = InstalledApplicationIndex()
         if let currentIdentifier = Bundle.main.bundleIdentifier?.lowercased(),

@@ -51,7 +51,7 @@ enum ApplicationInventoryService {
             forInfoDictionaryKey: "CFBundleVersion"
         ) as? String
         let hasReceipt = FileManager.default.fileExists(
-            atPath: url.appending(path: "Contents/_MASReceipt/receipt").path
+            atPath: url.lumaAppending(path: "Contents/_MASReceipt/receipt").path
         )
         let hasUpdateFeed = (
             bundle?.object(forInfoDictionaryKey: "SUFeedURL") as? String

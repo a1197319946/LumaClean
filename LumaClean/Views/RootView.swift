@@ -7,21 +7,7 @@ struct RootView: View {
     @State private var didBootstrap = false
 
     var body: some View {
-        NavigationSplitView {
-            SidebarView(selection: $selection)
-                .navigationSplitViewColumnWidth(min: 215, ideal: LumaStyle.sidebarWidth, max: 260)
-        } detail: {
-            VStack(spacing: 0) {
-                if let progress = scanModel.cleanupProgress {
-                    CleanupProgressView(progress: progress)
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                }
-                destination
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .background(Color.lumaCanvas)
-        }
-        .navigationSplitViewStyle(.balanced)
+        navigationContent
         .accessibilityIdentifier("rootWindow")
         .animation(.easeInOut(duration: 0.22), value: scanModel.cleanupProgress != nil)
         .onAppear {
@@ -49,6 +35,42 @@ struct RootView: View {
                 ))
             }
         }
+    }
+
+    @ViewBuilder
+    private var navigationContent: some View {
+        if #available(macOS 13.0, *) {
+            NavigationSplitView {
+                SidebarView(selection: $selection)
+                    .navigationSplitViewColumnWidth(
+                        min: 215,
+                        ideal: LumaStyle.sidebarWidth,
+                        max: 260
+                    )
+            } detail: {
+                detailContent
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            NavigationView {
+                SidebarView(selection: $selection)
+                    .frame(minWidth: 215, idealWidth: LumaStyle.sidebarWidth, maxWidth: 260)
+                detailContent
+            }
+            .navigationViewStyle(.columns)
+        }
+    }
+
+    private var detailContent: some View {
+        VStack(spacing: 0) {
+            if let progress = scanModel.cleanupProgress {
+                CleanupProgressView(progress: progress)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            destination
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .background(Color.lumaCanvas)
     }
 
     @ViewBuilder

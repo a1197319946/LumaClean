@@ -28,7 +28,7 @@ struct SidebarView: View {
                 }
             }
             .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
+            .lumaHiddenScrollBackground()
 
             Divider()
                 .padding(.horizontal, 12)

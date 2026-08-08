@@ -96,7 +96,7 @@ final class FileScanServiceTests: XCTestCase {
             Data(repeating: 0x4D, count: 4_096),
             to: "Target/file.bin"
         ).deletingLastPathComponent()
-        let link = fixtureURL.appending(path: "Target Alias")
+        let link = fixtureURL.lumaAppending(path: "Target Alias")
         try FileManager.default.createSymbolicLink(
             at: link,
             withDestinationURL: target
@@ -426,7 +426,7 @@ final class FileScanServiceTests: XCTestCase {
 
     @MainActor
     func testSmartScanPublishesFirstActiveModuleBeforeBackgroundWorkStarts() async throws {
-        let applications = fixtureURL.appending(
+        let applications = fixtureURL.lumaAppending(
             path: "Applications",
             directoryHint: .isDirectory
         )
@@ -536,23 +536,23 @@ final class FileScanServiceTests: XCTestCase {
     }
 
     func testCleanupModuleReusesKnownDynamicTargetsWithoutDroppingUnifiedResults() async throws {
-        let cachedChatTarget = fixtureURL.appending(
+        let cachedChatTarget = fixtureURL.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/4.0/account/Message/MessageTemp",
             directoryHint: .isDirectory
         )
-        let cachedBrowserTarget = fixtureURL.appending(
+        let cachedBrowserTarget = fixtureURL.lumaAppending(
             path: "Library/Application Support/Google/Chrome/Default/Cache",
             directoryHint: .isDirectory
         )
-        let cachedChatAggregateTarget = fixtureURL.appending(
+        let cachedChatAggregateTarget = fixtureURL.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches/account",
             directoryHint: .isDirectory
         )
-        let blockedWeChatAggregateRoot = fixtureURL.appending(
+        let blockedWeChatAggregateRoot = fixtureURL.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Caches",
             directoryHint: .isDirectory
         )
-        let blockedDingTalkAggregateRoot = fixtureURL.appending(
+        let blockedDingTalkAggregateRoot = fixtureURL.lumaAppending(
             path: "Library/Containers/5ZSL2CJU2T.com.dingtalk.mac/Data/Library/Caches",
             directoryHint: .isDirectory
         )
@@ -623,7 +623,7 @@ final class FileScanServiceTests: XCTestCase {
     }
 
     func testCleanupModuleUsesLastKnownMeasurementForProtectedApplicationData() async throws {
-        let protectedChatTarget = fixtureURL.appending(
+        let protectedChatTarget = fixtureURL.lumaAppending(
             path: "Library/Containers/com.tencent.xinWeChat/Data/Library/Application Support/com.tencent.xinWeChat/4.0/account/Message/MessageTemp",
             directoryHint: .isDirectory
         )
@@ -752,7 +752,7 @@ final class FileScanServiceTests: XCTestCase {
 
         let duplicates = items.filter { $0.category == .duplicateFiles }
         XCTAssertEqual(duplicates.count, 2)
-        let restrictedPath = fixtureURL.appending(
+        let restrictedPath = fixtureURL.lumaAppending(
             path: "Library/Containers",
             directoryHint: .isDirectory
         ).standardizedFileURL.path
@@ -818,7 +818,7 @@ final class FileScanServiceTests: XCTestCase {
             homeDirectory: fixtureURL
         ).scanExtensions(within: [
             fixtureURL,
-            fixtureURL.appending(
+            fixtureURL.lumaAppending(
                 path: "Applications",
                 directoryHint: .isDirectory
             )
@@ -853,16 +853,16 @@ final class FileScanServiceTests: XCTestCase {
             to: "Applications/HomeTool.app/Contents/MacOS/HomeTool"
         )
         let systemBase = FileManager.default.temporaryDirectory
-            .appending(
+            .lumaAppending(
                 path: "LumaCleanSystemApplicationRoot-\(UUID().uuidString)",
                 directoryHint: .isDirectory
             )
-        let systemApplications = systemBase.appending(
+        let systemApplications = systemBase.lumaAppending(
             path: "Applications",
             directoryHint: .isDirectory
         )
         let systemExecutable = systemApplications
-            .appending(path: "SystemTool.app/Contents/MacOS/SystemTool")
+            .lumaAppending(path: "SystemTool.app/Contents/MacOS/SystemTool")
         try FileManager.default.createDirectory(
             at: systemExecutable.deletingLastPathComponent(),
             withIntermediateDirectories: true
@@ -929,15 +929,15 @@ final class FileScanServiceTests: XCTestCase {
 
     func testStartupModuleUsesApplicationsAuthorizationForConfiguredLoginItems() async throws {
         let systemBase = FileManager.default.temporaryDirectory
-            .appending(
+            .lumaAppending(
                 path: "LumaCleanStartupApplicationRoot-\(UUID().uuidString)",
                 directoryHint: .isDirectory
             )
-        let applications = systemBase.appending(
+        let applications = systemBase.lumaAppending(
             path: "Applications",
             directoryHint: .isDirectory
         )
-        let executable = applications.appending(
+        let executable = applications.lumaAppending(
             path: "LaunchMe.app/Contents/MacOS/LaunchMe"
         )
         try FileManager.default.createDirectory(
@@ -992,7 +992,7 @@ final class FileScanServiceTests: XCTestCase {
         let service = ExtensionManagerService(homeDirectory: fixtureURL)
         let allItems = await service.scanExtensions(within: fixtureURL)
         let appOnlyItems = await service.scanExtensions(
-            within: fixtureURL.appending(path: "Applications", directoryHint: .isDirectory)
+            within: fixtureURL.lumaAppending(path: "Applications", directoryHint: .isDirectory)
         )
 
         XCTAssertEqual(allItems.count, 2)
@@ -1014,7 +1014,7 @@ final class FileScanServiceTests: XCTestCase {
         }
 
         let preferencesURL = SystemPathResolver.currentUserHomeDirectory
-            .appending(
+            .lumaAppending(
                 path: "Library/Containers/app.lumaclean.mac/Data/Library/Preferences/app.lumaclean.mac.plist",
                 directoryHint: .notDirectory
             )

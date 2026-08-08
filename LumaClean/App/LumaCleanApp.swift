@@ -72,12 +72,16 @@ struct LumaCleanApp: App {
                 .environmentObject(settings)
                 .environment(\.locale, settings.language.locale)
                 .preferredColorScheme(settings.preferredColorScheme)
-                .frame(minWidth: 900, minHeight: 480)
+                .frame(
+                    minWidth: 900,
+                    idealWidth: 1_280,
+                    minHeight: 480,
+                    idealHeight: 860
+                )
                 .onAppear {
                     menuBarController.activate()
                 }
         }
-        .defaultSize(width: 1_280, height: 860)
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: false))
         .commands {

@@ -25,7 +25,7 @@ struct UnifiedModuleScanningView: View {
                 Image(systemName: iconName)
                     .font(.system(size: 34, weight: .semibold))
                     .foregroundStyle(LumaStyle.violet)
-                    .symbolEffect(.pulse, options: .repeating)
+                    .lumaPulseSymbol(repeating: true)
             }
             .onAppear {
                 withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) {

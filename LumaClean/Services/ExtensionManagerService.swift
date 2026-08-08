@@ -112,18 +112,18 @@ actor ExtensionManagerService {
     private func scanKnownLocations(within root: URL) -> [Candidate] {
         let locations: [(ExtensionCategory, URL)] = [
             (.quickLook, URL(fileURLWithPath: "/Library/QuickLook", isDirectory: true)),
-            (.quickLook, homeDirectory.appending(path: "Library/QuickLook", directoryHint: .isDirectory)),
+            (.quickLook, homeDirectory.lumaAppending(path: "Library/QuickLook", directoryHint: .isDirectory)),
             (.preferencePane, URL(fileURLWithPath: "/Library/PreferencePanes", isDirectory: true)),
-            (.preferencePane, homeDirectory.appending(path: "Library/PreferencePanes", directoryHint: .isDirectory)),
+            (.preferencePane, homeDirectory.lumaAppending(path: "Library/PreferencePanes", directoryHint: .isDirectory)),
             (.internetPlugin, URL(fileURLWithPath: "/Library/Internet Plug-Ins", isDirectory: true)),
-            (.internetPlugin, homeDirectory.appending(path: "Library/Internet Plug-Ins", directoryHint: .isDirectory)),
+            (.internetPlugin, homeDirectory.lumaAppending(path: "Library/Internet Plug-Ins", directoryHint: .isDirectory)),
             (.inputMethod, URL(fileURLWithPath: "/Library/Input Methods", isDirectory: true)),
-            (.inputMethod, homeDirectory.appending(path: "Library/Input Methods", directoryHint: .isDirectory)),
+            (.inputMethod, homeDirectory.lumaAppending(path: "Library/Input Methods", directoryHint: .isDirectory)),
             (.audioPlugin, URL(fileURLWithPath: "/Library/Audio/Plug-Ins/Components", isDirectory: true)),
-            (.audioPlugin, homeDirectory.appending(path: "Library/Audio/Plug-Ins/Components", directoryHint: .isDirectory)),
+            (.audioPlugin, homeDirectory.lumaAppending(path: "Library/Audio/Plug-Ins/Components", directoryHint: .isDirectory)),
             (.audioPlugin, URL(fileURLWithPath: "/Library/Audio/Plug-Ins/VST", isDirectory: true)),
-            (.audioPlugin, homeDirectory.appending(path: "Library/Audio/Plug-Ins/VST", directoryHint: .isDirectory)),
-            (.appExtension, homeDirectory.appending(path: "Library/Services", directoryHint: .isDirectory)),
+            (.audioPlugin, homeDirectory.lumaAppending(path: "Library/Audio/Plug-Ins/VST", directoryHint: .isDirectory)),
+            (.appExtension, homeDirectory.lumaAppending(path: "Library/Services", directoryHint: .isDirectory)),
             (.appExtension, URL(fileURLWithPath: "/Library/Services", isDirectory: true)),
             (.appExtension, URL(fileURLWithPath: "/Library/SystemExtensions", isDirectory: true))
         ]
@@ -171,7 +171,7 @@ actor ExtensionManagerService {
             homeDirectory,
             of: root
         ) {
-            scanRoot = homeDirectory.appending(
+            scanRoot = homeDirectory.lumaAppending(
                 path: "Applications",
                 directoryHint: .isDirectory
             )
@@ -209,7 +209,7 @@ actor ExtensionManagerService {
             }
             enumerator.skipDescendants()
 
-            let pluginsURL = url.appending(path: "Contents/PlugIns", directoryHint: .isDirectory)
+            let pluginsURL = url.lumaAppending(path: "Contents/PlugIns", directoryHint: .isDirectory)
             guard let plugins = try? fileManager.contentsOfDirectory(
                 at: pluginsURL,
                 includingPropertiesForKeys: [.contentModificationDateKey, .isSymbolicLinkKey],
@@ -245,14 +245,14 @@ actor ExtensionManagerService {
         let browserRoots = [
             (
                 "Google Chrome",
-                homeDirectory.appending(
+                homeDirectory.lumaAppending(
                     path: "Library/Application Support/Google/Chrome",
                     directoryHint: .isDirectory
                 )
             ),
             (
                 "Microsoft Edge",
-                homeDirectory.appending(
+                homeDirectory.lumaAppending(
                     path: "Library/Application Support/Microsoft Edge",
                     directoryHint: .isDirectory
                 )
@@ -268,7 +268,7 @@ actor ExtensionManagerService {
                 continue
             }
             for profile in profiles {
-                let extensionsRoot = profile.appending(
+                let extensionsRoot = profile.lumaAppending(
                     path: "Extensions",
                     directoryHint: .isDirectory
                 )
@@ -321,7 +321,7 @@ actor ExtensionManagerService {
                 $1.lastPathComponent
             ) == .orderedDescending
         }.first ?? root
-        let manifestURL = versionRoot.appending(path: "manifest.json")
+        let manifestURL = versionRoot.lumaAppending(path: "manifest.json")
         guard let data = try? Data(contentsOf: manifestURL),
               let manifest = try? JSONSerialization.jsonObject(
                 with: data
@@ -335,7 +335,7 @@ actor ExtensionManagerService {
             return rawName
         }
         let key = String(rawName.dropFirst(6).dropLast(2))
-        let messagesURL = versionRoot.appending(
+        let messagesURL = versionRoot.lumaAppending(
             path: "_locales/\(locale)/messages.json"
         )
         guard let messagesData = try? Data(contentsOf: messagesURL),

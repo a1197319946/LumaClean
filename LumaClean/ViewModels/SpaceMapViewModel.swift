@@ -193,22 +193,22 @@ enum CloudStorageLocator {
         let candidates: [(String, URL, String)] = [
             (
                 "iCloud Drive",
-                home.appending(path: "Library/Mobile Documents/com~apple~CloudDocs", directoryHint: .isDirectory),
+                home.lumaAppending(path: "Library/Mobile Documents/com~apple~CloudDocs", directoryHint: .isDirectory),
                 "icloud"
             ),
             (
                 "Google Drive",
-                home.appending(path: "Library/CloudStorage/GoogleDrive", directoryHint: .isDirectory),
+                home.lumaAppending(path: "Library/CloudStorage/GoogleDrive", directoryHint: .isDirectory),
                 "externaldrive"
             ),
             (
                 "OneDrive",
-                home.appending(path: "Library/CloudStorage/OneDrive-Personal", directoryHint: .isDirectory),
+                home.lumaAppending(path: "Library/CloudStorage/OneDrive-Personal", directoryHint: .isDirectory),
                 "externaldrive"
             ),
             (
                 "Dropbox",
-                home.appending(path: "Library/CloudStorage/Dropbox", directoryHint: .isDirectory),
+                home.lumaAppending(path: "Library/CloudStorage/Dropbox", directoryHint: .isDirectory),
                 "shippingbox"
             )
         ]

@@ -178,10 +178,10 @@ struct CleanupCenterView: View {
 
                 let currentCategories = availableCategories(for: activeGroup)
                 if currentCategories.isEmpty {
-                    ContentUnavailableView(
+                    LumaUnavailableView(
                         AppText.text(.noItemsFound),
                         systemImage: "checkmark.circle",
-                        description: Text(AppText.text(.noActionNeeded))
+                        description: AppText.text(.noActionNeeded)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -275,10 +275,10 @@ struct CleanupCenterView: View {
                 let currentItems = scanModel.items(in: activeCategory)
 
                 if currentItems.isEmpty {
-                    ContentUnavailableView(
+                    LumaUnavailableView(
                         AppText.text(.noItemsFound),
                         systemImage: "checkmark.circle",
-                        description: Text(AppText.text(.noActionNeeded))
+                        description: AppText.text(.noActionNeeded)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -372,7 +372,7 @@ struct CleanupCenterView: View {
                         }
                     }
                     .listStyle(.inset)
-                    .scrollContentBackground(.hidden)
+                    .lumaHiddenScrollBackground()
                 }
             }
             .frame(maxWidth: .infinity)

@@ -11,7 +11,7 @@ struct ScanProgressView: View {
                 Image(systemName: "sparkle.magnifyingglass")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(LumaStyle.violet)
-                    .symbolEffect(.pulse)
+                    .lumaPulseSymbol()
             }
             .frame(width: 36, height: 36)
 

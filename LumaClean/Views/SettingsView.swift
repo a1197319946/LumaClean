@@ -73,7 +73,7 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
-        .formStyle(.grouped)
+        .lumaGroupedFormStyle()
         .navigationTitle(AppText.text(.settings))
         .sheet(item: $legalDocument) { document in
             LegalDocumentView(document: document)
